@@ -1,0 +1,21 @@
+{
+  "schema_version": "review_finding_v1",
+  "verdict": "BLOCK",
+  "summary": "LDO 使能驱动缺失，按卷宗所列连线无法正常开启 V_PERIPH。另有 11 处丝印与阻焊开窗重叠。",
+  "findings": [
+    {
+      "category": "PIN_STRAPPING",
+      "severity": "P1",
+      "target": "LDO_EN",
+      "evidence": "LDO_EN 连接 U2.3、R3.2 和 R4.1。R4 为 100 kΩ，另一端接 GND。R3 为 10 kΩ，另一端接 ESP_3V3，而 ESP_3V3 仅列出 R3.1。现有连接没有使能高电平来源。",
+      "recommendation": "将 R3.1 接到实际的使能驱动源，并同步更新原理图和 PCB。若设计要求随 VSYS 上电自动开启，确认 U2 的 EN 门限和额定电压后，将上拉端接至 VSYS，并验证上电时 V_PERIPH 能正常建立。"
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P2",
+      "target": "BOARD",
+      "evidence": "G1_SILK_OVER_PAD 报告 11 处重叠，最小间距为 0.0 mm。其中 4 处为位号丝印，C1、D1、Q1、R3 分别与 C2.1、Q1.3、R1.1、R4.1 的开窗重叠。其余 7 处为封装丝印，涉及 U2.5、R3.2（2 处）、U2.4、D1.1 和 C4.1（2 处）。",
+      "recommendation": "移动 4 个位号，使其避开阻焊开窗并保持归属清晰。修整重叠的封装丝印并保留极性和引脚方向标记，重新导出 Gerber，按板厂的丝印到阻焊开窗间距要求复查。"
+    }
+  ]
+}

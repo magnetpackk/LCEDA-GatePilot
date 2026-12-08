@@ -1,0 +1,100 @@
+```json
+{
+  "schema_version": "review_finding_v1",
+  "verdict": "BLOCK",
+  "summary": "判定为 BLOCK，有 1 个 P0：NPTH 孔 bug_g4_npth 直接打在 R7 的焊盘上，背光支路会断路，这块板不能投板。另外有 4 个 P1：J_LCD 的器件名是 FPC 连接器，封装却是 3.5mm 插拔端子；U_MIC 的封装和中心 3mm 孔可能互相冲突；U_CHG 的第 3、4 脚同时接在 VBAT 上，可能短路电池或绕过保护；R7 在 BOM 里的 LCSC 编号是 TBD。其余是电源裕量、去耦位置、U3 控制脚确认、RF 净空、BOM 采购和 strapping 脚核查等 P2/INFO 项。",
+  "findings": [
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P0",
+      "target": "R7",
+      "evidence": "R7（R0805）中心在 (38.50,5.00)mm，0805 第 2 脚焊盘中心约在 x≈39.45mm；NPTH 孔 bug_g4_npth 在 (39.50,5.05)mm，直径 2.00mm，覆盖 x 38.5–40.5、y 4.05–6.05，正好穿过 R7 第 2 脚焊盘。R7 串在 VSYS→BL_MID 的背光供电支路上（R7.1=VSYS，R7.2=BL_MID）。",
+      "recommendation": "删除或移走 bug_g4_npth。如果这里确实要一个安装孔或定位孔，孔边到任何铜皮至少留 0.5mm，或者把 R7、R8 整体挪开。改完后重跑 DRC，查 Hole-to-Pad 和 Hole-to-Track 间距，确认 BL_MID 和 VSYS 的走线没被孔切断。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "J_LCD",
+      "evidence": "J_LCD 的 mfg 是 \"Liyu FPC-12P (13-k)\"，封装却是 \"CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P\"，也就是 3.5mm 间距、2x6 的插拔式接线端子。FPC 排线连接器不可能装进这个封装。而且这个通孔件放在 BOTTOM 面 (25.00,13.10)mm，2x6 按 3.5mm 间距排开约 17.5mm×3.5mm，它的通孔会穿到 TOP 面，落在 Q1 (24.5,9.5)、R1 (24.5,13.5)、R2 (24.5,16.0)、D1 (24.5,5.0)、R4 (31.5,13.0)、C6 (31.5,15.8) 这片密集的贴片区里。",
+      "recommendation": "按实际的 12P FPC 连接器（确认间距 0.5 或 1.0mm、上接还是下接）换成正确封装，并重新核对 1–12 脚的定义：GND、RST、MOSI、SCLK、CS、DC、GND、GND、VCC、BL_A、BL_K、GND。如果必须保留通孔件，就重新布局，避开 TOP 面贴片件，并跑 DRC 确认通孔焊盘和 TOP 面焊盘没有重叠。"
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P1",
+      "target": "U_MIC",
+      "evidence": "U_MIC 是 INMP441，封装用的是 \"CONN-TH_6P-P3.50_KEFA_KF2EDGSRMG-3.5-2X3P\"（3.5mm 间距 2x3 端子）。INMP441 常见模块用的是 2.54mm 单排排针，封装可能不匹配。另外，NPTH 孔 a6129e7565cbaf8d 在 (8.50,42.00)mm，直径 3.00mm，和 U_MIC 中心完全重合。按 2x3、3.5mm 间距推算，中间两个引脚离中心只有 1.75mm，孔半径 1.5mm，孔边离引脚中心只剩约 0.25mm，必然压到引脚焊盘。",
+      "recommendation": "确认 INMP441 模块的实际引脚间距和排布，改成对应的排针封装（例如 1x6、2.54mm）。如果这个 NPTH 是声孔，要先确认它和模块的拾音口对齐，再把孔径或焊盘位置调到孔边离焊盘边 ≥0.3mm。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "U_CHG",
+      "evidence": "VBAT 网络包含 J_BAT.1、Q1.2、R1.2、U_CHG.3、U_CHG.4，也就是充电模块（TP4057-500mA，4P 封装）的第 3 和第 4 脚同时接在 VBAT 上。U_CHG.1 和 U_CHG.2 在可见网表里都找不到，而整个网表里也没有 5V 或 VBUS 输入网络。",
+      "recommendation": "对照模块规格书核实 4 个脚的定义。如果第 3、4 脚是 BAT+ 和 BAT-，现在等于把电池直接短路，必须拆开，BAT- 改接 GND。如果模块带 DW01 一类的保护（B+/B- 和 OUT+/OUT- 分开），负载应该从 OUT+/OUT- 取电，J_BAT 只接 B+/B-，否则过放、短路保护会被绕过。还要确认充电输入从哪里来（是模块自带的 USB 口，还是需要在板上留 5V 输入）。"
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P1",
+      "target": "R7",
+      "evidence": "R7 的 mfg 是 24R，lcsc 是 TBD。同一支路上的 R8（也是 24R）lcsc 为 C17576。",
+      "recommendation": "给 R7 填上和 R8 相同的 0805 24Ω 料号（C17576），保证 SMT 贴片 BOM 完整，避免贴片时漏件或被替换。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P2",
+      "target": "U3",
+      "evidence": "U3 是 SN74LVC245ADWR。U3.1（DIR）接 V_PERIPH，方向为 A→B；U3.20 接 V_PERIPH；A1–A7 和 B1–B7 的连接都对（例如 U3.2 LCD_SCLK 对 U3.18 LCD_SCLK_3V，U3.8 I2S_WS 对 U3.12 MIC_WS_3V）。但 U3.19（OE#）、U3.10（GND）、U3.9（A8）、U3.11（B8）不在任何列出的网络里，可能藏在 GND 被截断的 '+31' 里。",
+      "recommendation": "确认 U3.19（OE#）接 GND（OE# 浮空会让 LCD 和麦克风时钟全部失效），U3.10 接 GND。没用的输入 A8（U3.9）要接 GND 或 VCC，不能浮空，B8（U3.11）可以悬空或经电阻接地。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "VSYS",
+      "evidence": "VSYS 由 VBAT 经 Q1（AO3401）和肖特基 D1（PMEG3050）供出，同时带 U1.18（ESP32-S31-Zero 的 5V 输入脚）、U2.1（ME6211C30 输入）、U_AMP.4 和 U_AMP.7（MAX98357A）以及背光 R7。电池放电到 3.4–3.5V 左右时，VSYS 约 3.1–3.2V，低于模块板载 3.3V LDO 正常工作所需的输入电压，也压缩了 ME6211 的 3.0V 输出裕量。",
+      "recommendation": "评估低电量下 ESP_3V3 和 V_PERIPH 的电压。可以考虑把 D1 换成理想二极管或去掉 D1（Q1 已经能实现开关），或者在固件里把低压关机阈值设到 3.6V 以上。必要时把 U1 改为从 3V3 脚接外部 3.3V 稳压供电。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "C9",
+      "evidence": "C9（100nF，在 VSYS 上）放在 (45.50,28.50)mm，附近没有 VSYS 负载。U_AMP 在 (37.50,42.50)mm，距离约 16mm；U1 在 (36.25,63.00)mm。VSYS 上的 47uF 大电容 C1、C2 在 (17,5)–(17,8.5)mm，离 Class-D 功放和 ESP 有 35–60mm。",
+      "recommendation": "把 C9 挪到 U_AMP.7 和 GND 引脚旁边，并在 U_AMP 和 U1.18 附近各加一个 ≥22uF 的大电容，减小功放峰值电流在 VSYS 上造成的压降，防止 ESP 掉电复位。"
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "P2",
+      "target": "VBAT_ADC",
+      "evidence": "分压电阻 R5（200k，在 VBAT_SW 上）和 R6（100k），以及滤波电容 C5（100nF），都放在 x=38.5、y=15.5–22.0mm 一带。ADC 输入脚 U1.5 在 U1 (36.25,63.00)mm，走线长约 40mm 以上，还要经过 U_AMP（Class-D）所在区域。",
+      "recommendation": "把 C5 挪到靠近 U1.5 的位置，或者在 U1 一侧再加一个小电容；VBAT_ADC 走线远离 U_AMP 和 I2S 时钟线，最好有完整地平面做参考。"
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "INFO",
+      "target": "U1",
+      "evidence": "U1（ESP32-S31-Zero）在 (36.25,63.00)mm、旋转 90°，按约 18×23.5mm 的模块尺寸估算，会贴到板子右边缘（板宽 48.0mm）。卷宗里有 2 个 PROHIBIT 区（layer=12，is_rf=True），但没给出坐标范围。",
+      "recommendation": "核对天线端是否朝向板边并伸出板外或贴着板边，确认两个禁布区完整覆盖天线下方的 TOP 和 BOTTOM 两层，且没有走线、铺铜或过孔侵入。"
+    },
+    {
+      "category": "PIN_STRAPPING",
+      "severity": "INFO",
+      "target": "U1",
+      "evidence": "U1 有多个 GPIO 带固定上下拉。上拉到 ESP_3V3 的有：R9（KEY_TALK）、R10（KEY_PWR）、R11（KEY_AUX）、R12（LCD_CS）、R13（LCD_RST）。接下拉的有：R14（LCD_SCLK，R14.2 接 GND），以及从拓扑看可能是下拉的 R15–R22（LCD_MOSI、LCD_DC、PA_SD、I2S_BCLK、I2S_WS、I2S_DIN、I2S_DOUT、LCD_BL_PWM）。",
+      "recommendation": "对照 ESP32-S31-Zero 的引脚表，确认 U1.1–U1.15 中哪些是 strapping 或 boot 脚，保证上电时外部上下拉和按键（SW2、SW3、SW4 接地）不会把芯片拉进下载模式或错误的 VDD_SPI 电压模式。"
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "INFO",
+      "target": "BOARD",
+      "evidence": "U1（C9900078766）、U_AMP（C9900012194）、U_CHG（C9900216472）、U_MIC（C9900022283）、J_LCD（C9900022282）、SW2、SW3、SW4（C9900006581）用的都是 C99 开头的虚拟或客供编号。",
+      "recommendation": "确认这些模块和连接器走客供料还是后焊流程，在 BOM 里注明，避免 SMT 厂报缺料。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "INFO",
+      "target": "LCD_BL_A",
+      "evidence": "背光支路为 VSYS→R7（24R）→BL_MID→R8（24R）→LCD_BL_A（J_LCD.10），回路是 LCD_BL_K（J_LCD.11）→Q2（AO3400A）→GND，共串 48Ω。按 VSYS 3.9V、LED 压降约 3.1V 估算，电流约 17mA；电池电压降低后亮度会明显下降。",
+      "recommendation": "按屏幕规格书的背光电流和压降重新核算电阻，或改用恒流驱动或升压方案，保证低电量时亮度一致。"
+    }
+  ]
+}
+```

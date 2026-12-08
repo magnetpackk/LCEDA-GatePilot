@@ -456,7 +456,7 @@ def _call_local_cli(spec: ProviderSpec, system_prompt: str, user_prompt: str) ->
     t0 = time.monotonic()
     combined_prompt = f"{system_prompt}\n\nIMPORTANT: Do NOT invoke any file/shell/web tools. Respond strictly with the requested JSON based ONLY on the dossier text below.\n\n{user_prompt}"
 
-    with tempfile.TemporaryDirectory(prefix="gatepilot_isolated_cli_") as td:
+    with tempfile.TemporaryDirectory(prefix="gatepilot_isolated_cli_", ignore_cleanup_errors=True) as td:
         sandbox = Path(td)
         (sandbox / "dossier.md").write_text(user_prompt, encoding="utf-8")
 

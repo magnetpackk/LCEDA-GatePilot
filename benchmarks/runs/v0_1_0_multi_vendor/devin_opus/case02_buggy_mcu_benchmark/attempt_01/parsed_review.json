@@ -1,0 +1,160 @@
+{
+  "vendor_id": "devin_opus",
+  "model": "claude-opus-5-5-high",
+  "returned_model": "claude-opus-5-5-high",
+  "status": "OK",
+  "parse_mode": "strict",
+  "verdict": "BLOCK",
+  "summary": "本板不能投板，结论为 BLOCK。确定性 DFM 门禁中有 3 项阻断：C1.2 旁的异网过孔与阻焊开窗重叠；一条走线侵入 RF 禁布区；NPTH 孔与 R7.2(BL_MID)铜皮零净空，按坐标推算孔已落在焊盘上。原理图方面，U_CHG 的 3、4 脚同接 VBAT，且看不到充电输入网络。D1 串在 VSYS 主路上，电池电压偏低时会把 U1 和 U2 的输入拉到压差边界。J_LCD 的物料是 FPC，封装却是 3.5mm 间距接线端子。另外还有若干 BOM、丝印、去耦位置和引脚确认项。",
+  "findings": [
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P0",
+      "target": "C1",
+      "evidence": "G2_VIA_TO_MASK BLOCK：过孔 bug_g2_via（网络 BAD_VIA_NET）距 C1.2（GND）阻焊开窗 -0.011 mm，开窗已重叠。BAD_VIA_NET 不在 Nets 列表中，是孤立网络。",
+      "recommendation": "删除或移开 bug_g2_via。过孔边缘到 C1.2 开窗至少留 0.1 mm，或给该过孔加阻焊盖油。同时查清 BAD_VIA_NET 的来源：要么并入正确网络，要么删除。改完重跑 DRC。",
+      "hallucinated": false
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "P0",
+      "target": "RF_INTRUDE_SIG",
+      "evidence": "G3_RF_KEEPOUT BLOCK：走线 bug_g3_rf_track（RF_INTRUDE_SIG）在 L1 层侵入 PROHIBIT 区。该区禁止 TRACK/COPPER/FILL/PLANE，is_rf=True，对应 U1（36.25,63.00）的天线净空区。RF_INTRUDE_SIG 不在 Nets 列表中。",
+      "recommendation": "把这条走线移出天线禁布区，两个 PROHIBIT 区域内的 TOP/BOTTOM 层都不能留铜。顺带确认 RF_INTRUDE_SIG 是否为残留的无效网络，是就删除。",
+      "hallucinated": true
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P0",
+      "target": "R7",
+      "evidence": "G4_NPTH_CLEARANCE BLOCK：NPTH 孔 bug_g4_npth 中心(39.50,5.05)，尺寸 2.00x2.00 mm，与 BL_MID 铜皮净空 0.000 mm。R7 位于(38.50,5.00)，封装 R0805，R7.2 接 BL_MID。其焊盘中心约在 x≈39.45，因此该孔基本正好钻在 R7.2 焊盘上。",
+      "recommendation": "移走或删除 bug_g4_npth。如果这个孔是结构必需，就把 R7、R8 及 BL_MID 走线整体避让，孔边到铜至少留 0.3 mm（以板厂规范为准）。",
+      "hallucinated": false
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "U_CHG",
+      "evidence": "网络 VBAT 同时包含 U_CHG.3 和 U_CHG.4。U_CHG 是 4 脚 TP4057 模块（CONN-TH_A2547WV-4P）。Dossier 里没有任何充电输入网络（如 VBUS）接到 U_CHG.1/.2，也没有接到 VSYS。",
+      "recommendation": "对照模块丝印和规格书核实引脚定义。如果 4 脚是 BAT-，那它和 BAT+ 同接 VBAT 等于把充电输出短路，应改接 GND。另外要确认 U_CHG.1/.2 的输入来源：模块自带 USB 口就加说明，否则要接上 5V 输入网络。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "VSYS",
+      "evidence": "供电路径为 VBAT → Q1(AO3401) → VBAT_SW → D1(PMEG3050BEP，肖特基) → VSYS。VSYS 同时供 U1.18 和 U2.1（ME6211C30，3.0V LDO）。电池在 3.3~3.5V 时，VSYS 约等于 VBAT 减 0.3~0.4V，只剩约 2.9~3.2V。这样 V_PERIPH(3.0V) 进入压差区，U1 内部的 3.3V LDO 输出（ESP_3V3）也会跌到 3.0V 以下，ESP32 有欠压复位风险。",
+      "recommendation": "把 D1 换成低压降的理想二极管或负载开关。如果没有反灌需求，也可以取消 D1，直接用 Q1 做通断。或者让 VSYS 先经过升降压（buck-boost）稳到 3.3V 再供 U1 和 U2。同时在固件里设置低电量关机阈值（≥3.5V）。",
+      "hallucinated": false
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P1",
+      "target": "J_LCD",
+      "evidence": "J_LCD 的物料是 'Liyu FPC-12P (13-k)'，封装却是 CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P，即 3.5mm 间距 2x6 直插接线端子，和 FPC 连接器的物理形态不符。",
+      "recommendation": "按实际 LCD 排线确认连接器的型号、间距和触点朝向，换成对应的 FPC 封装。再按新封装核对 J_LCD.1~12 的引脚映射（GND/VCC/BL_A/BL_K/信号）。",
+      "hallucinated": false
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P2",
+      "target": "R7",
+      "evidence": "G5_BOM_LCSC：R7（24R，R0805）的 lcsc='TBD'，不符合 ^C\\d+$ 格式。同参数的 R8 已经填了 C17576。",
+      "recommendation": "R7 补上和 R8 相同规格的立创编号（24Ω 0805），确认库存后锁定。",
+      "hallucinated": false
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P2",
+      "target": "BOARD",
+      "evidence": "U1(C9900078766)、U_AMP(C9900012194)、U_CHG(C9900216472)、U_MIC(C9900022283)、J_LCD(C9900022282)、SW2/SW3/SW4(C9900006581) 都用 C99xxxxxxxx 编号，看起来是自建库或占位编号，不像立创现货料号。",
+      "recommendation": "逐一核实能否在 JLC/LCSC 下单。不能采购的改为客供料或手焊，在 BOM 里标注；或者换成标准料号，避免 SMT 贴片时缺料。",
+      "hallucinated": false
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P2",
+      "target": "U3",
+      "evidence": "U3 是 SN74LVC245ADWR，DIR(U3.1) 接 V_PERIPH，方向为 A→B，引脚 2~8 与 18~12 一一对应且正确。但 U3.9(A8)、U3.11(B8)、U3.19(OE#)、U3.10(GND) 都不在可见网络中（GND 列表被截断 +31）。",
+      "recommendation": "确认 U3.19(OE#) 接 GND，否则所有输出都处于高阻。U3.10 要接 GND。闲置的 A8 输入（U3.9）要拉到 GND 或 V_PERIPH，不能悬空。",
+      "hallucinated": false
+    },
+    {
+      "category": "PIN_STRAPPING",
+      "severity": "P2",
+      "target": "U1",
+      "evidence": "U1（ESP32-S31-Zero，18P 自建封装）的 IO 上接了大量上下拉。下拉：R14~R22（100k，R17 为 10k），对应 LCD_SCLK/MOSI/DC/I2S/PA_SD/LCD_BL_PWM。上拉：R9~R13 → ESP_3V3。VBAT_ADC 接 U1.5。",
+      "recommendation": "对照模块引脚表核实 U1.1~U1.15 对应的 GPIO。GPIO0 不能接下拉，否则上电会进下载模式。GPIO45/GPIO46/GPIO3 的上下拉要满足启动要求。VBAT_ADC 必须接在 ADC1 通道上，ADC2 和 WiFi 冲突。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "LCD_BL_A",
+      "evidence": "背光回路为 VSYS → R7(24R) → BL_MID → R8(24R) → LCD_BL_A，再经 J_LCD.11 → Q2(AO3400A) 到 GND，总限流 48Ω。VSYS 约 2.9~3.9V，背光 LED 正向压降约 2.9~3.2V，电流约在 0~15mA 之间大幅变化。",
+      "recommendation": "背光改由稳压轨供电，或者换成恒流驱动/升压背光驱动。至少按 LCD 规格书核算 VSYS 最低值时的背光电流，再调整 R7/R8 的阻值。",
+      "hallucinated": false
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "P2",
+      "target": "U_AMP",
+      "evidence": "U_AMP（MAX98357A，(37.50,42.50)）的 VSYS 引脚 U_AMP.4/U_AMP.7 附近没有去耦电容。最近的 VSYS 电容 C9 在(45.50,28.50)，相距约 16 mm；C1/C2 在 y≈5~8.5 mm。U1.18（(36.25,63.00)）附近同样没有 VSYS 电容。",
+      "recommendation": "在 U_AMP.7 旁边加 10uF 加 100nF 去耦，在 U1.18 旁边加 10uF 加 100nF。D 类功放的电源和 GND 回流路径要短，并远离 I2S 时钟线。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "U3",
+      "evidence": "U3 在 BOTTOM 层(20.50,36.50)，VCC 为 U3.20（V_PERIPH）。最近的 V_PERIPH 去耦电容 C7/C8 在 TOP 层(13.50/17.50,26.50)，相距约 10 mm 以上，而且不在同一面。",
+      "recommendation": "在 U3.20 旁边（BOTTOM 层或正对的位置）加一颗 100nF 去耦，经就近过孔接 GND。",
+      "hallucinated": false
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "P2",
+      "target": "U_MIC",
+      "evidence": "U_MIC（INMP441，(8.50,42.00)）的封装是 CONN-TH_6P-P3.50_KEFA 3.5mm 间距端子，常见 INMP441 模块为 2.54mm 排针。另有一个 3.00x3.00mm NPTH(a6129e7565cbaf8d) 正好落在 U_MIC 中心(8.50,42.00)。U_MIC.3/U_MIC.6（GND、L/R）不在可见网络中。",
+      "recommendation": "核实模块的引脚间距并修正封装。确认这个 NPTH 是声孔，且和模块麦克风位置对齐。L/R 脚要明确接 GND 或 V_PERIPH，固定声道，不能悬空。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P2",
+      "target": "U1",
+      "evidence": "G1_SILK_OVER_PAD：板级字符串 'ERR_SILK_PAD' 与 U1.1 阻焊开窗重叠。",
+      "recommendation": "删除或移走 'ERR_SILK_PAD' 字符串，让丝印离开所有焊盘开窗至少 0.15 mm。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P2",
+      "target": "R4",
+      "evidence": "G1：以下位号丝印压在焊盘上：'R3' 压 R4.1，'R6' 压 C5.1，'R7' 压 R8.1，'C1' 压 C1.2。位号压错器件会造成装配识别混淆。",
+      "recommendation": "移动这几个位号丝印，放到各自器件旁边的空白处，离开阻焊开窗。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "INFO",
+      "target": "U2",
+      "evidence": "G1：U2.4/U2.5、R3.2、D1.1、C4.1、SW2.3、SW3.3、SW4.3 的封装自带丝印和阻焊开窗重叠（标注为封装内固有图元）。板厂通常会自动裁剪，但仍不规范。",
+      "recommendation": "修正对应封装库的丝印外框，让丝印离开焊盘开窗，然后更新到 PCB。",
+      "hallucinated": false
+    },
+    {
+      "category": "OTHER",
+      "severity": "INFO",
+      "target": "U_AMP",
+      "evidence": "U_AMP.4（GAIN）和 U_AMP.7（VIN）同接 VSYS。PA_SD 经 R17(10k) 下拉，默认关断。",
+      "recommendation": "确认 GAIN 接 VDD 时的增益（MAX98357A 约 6dB）满足音量需求。PA_SD 拉高时，电平要满足 SD_MODE 的声道选择阈值。",
+      "hallucinated": false
+    }
+  ],
+  "hallucination_count": 1,
+  "latency_ms": 139266,
+  "error_message": "",
+  "raw_text": "{\n  \"schema_version\": \"review_finding_v1\",\n  \"verdict\": \"BLOCK\",\n  \"summary\": \"本板不能投板，结论为 BLOCK。确定性 DFM 门禁中有 3 项阻断：C1.2 旁的异网过孔与阻焊开窗重叠；一条走线侵入 RF 禁布区；NPTH 孔与 R7.2(BL_MID)铜皮零净空，按坐标推算孔已落在焊盘上。原理图方面，U_CHG 的 3、4 脚同接 VBAT，且看不到充电输入网络。D1 串在 VSYS 主路上，电池电压偏低时会把 U1 和 U2 的输入拉到压差边界。J_LCD 的物料是 FPC，封装却是 3.5mm 间距接线端子。另外还有若干 BOM、丝印、去耦位置和引脚确认项。\",\n  \"findings\": [\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P0\",\n      \"target\": \"C1\",\n      \"evidence\": \"G2_VIA_TO_MASK BLOCK：过孔 bug_g2_via（网络 BAD_VIA_NET）距 C1.2（GND）阻焊开窗 -0.011 mm，开窗已重叠。BAD_VIA_NET 不在 Nets 列表中，是孤立网络。\",\n      \"recommendation\": \"删除或移开 bug_g2_via。过孔边缘到 C1.2 开窗至少留 0.1 mm，或给该过孔加阻焊盖油。同时查清 BAD_VIA_NET 的来源：要么并入正确网络，要么删除。改完重跑 DRC。\"\n    },\n    {\n      \"category\": \"AUDIO_RF_LAYOUT\",\n      \"severity\": \"P0\",\n      \"target\": \"RF_INTRUDE_SIG\",\n      \"evidence\": \"G3_RF_KEEPOUT BLOCK：走线 bug_g3_rf_track（RF_INTRUDE_SIG）在 L1 层侵入 PROHIBIT 区。该区禁止 TRACK/COPPER/FILL/PLANE，is_rf=True，对应 U1（36.25,63.00）的天线净空区。RF_INTRUDE_SIG 不在 Nets 列表中。\",\n      \"recommendation\": \"把这条走线移出天线禁布区，两个 PROHIBIT 区域内的 TOP/BOTTOM 层都不能留铜。顺带确认 RF_INTRUDE_SIG 是否为残留的无效网络，是就删除。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P0\",\n      \"target\": \"R7\",\n      \"evidence\": \"G4_NPTH_CLEARANCE BLOCK：NPTH 孔 bug_g4_npth 中心(39.50,5.05)，尺寸 2.00x2.00 mm，与 BL_MID 铜皮净空 0.000 mm。R7 位于(38.50,5.00)，封装 R0805，R7.2 接 BL_MID。其焊盘中心约在 x≈39.45，因此该孔基本正好钻在 R7.2 焊盘上。\",\n      \"recommendation\": \"移走或删除 bug_g4_npth。如果这个孔是结构必需，就把 R7、R8 及 BL_MID 走线整体避让，孔边到铜至少留 0.3 mm（以板厂规范为准）。\"\n    },\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P1\",\n      \"target\": \"U_CHG\",\n      \"evidence\": \"网络 VBAT 同时包含 U_CHG.3 和 U_CHG.4。U_CHG 是 4 脚 TP4057 模块（CONN-TH_A2547WV-4P）。Dossier 里没有任何充电输入网络（如 VBUS）接到 U_CHG.1/.2，也没有接到 VSYS。\",\n      \"recommendation\": \"对照模块丝印和规格书核实引脚定义。如果 4 脚是 BAT-，那它和 BAT+ 同接 VBAT 等于把充电输出短路，应改接 GND。另外要确认 U_CHG.1/.2 的输入来源：模块自带 USB 口就加说明，否则要接上 5V 输入网络。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P1\",\n      \"target\": \"VSYS\",\n      \"evidence\": \"供电路径为 VBAT → Q1(AO3401) → VBAT_SW → D1(PMEG3050BEP，肖特基) → VSYS。VSYS 同时供 U1.18 和 U2.1（ME6211C30，3.0V LDO）。电池在 3.3~3.5V 时，VSYS 约等于 VBAT 减 0.3~0.4V，只剩约 2.9~3.2V。这样 V_PERIPH(3.0V) 进入压差区，U1 内部的 3.3V LDO 输出（ESP_3V3）也会跌到 3.0V 以下，ESP32 有欠压复位风险。\",\n      \"recommendation\": \"把 D1 换成低压降的理想二极管或负载开关。如果没有反灌需求，也可以取消 D1，直接用 Q1 做通断。或者让 VSYS 先经过升降压（buck-boost）稳到 3.3V 再供 U1 和 U2。同时在固件里设置低电量关机阈值（≥3.5V）。\"\n    },\n    {\n      \"category\": \"BOM_SUPPLY\",\n      \"severity\": \"P1\",\n      \"target\": \"J_LCD\",\n      \"evidence\": \"J_LCD 的物料是 'Liyu FPC-12P (13-k)'，封装却是 CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P，即 3.5mm 间距 2x6 直插接线端子，和 FPC 连接器的物理形态不符。\",\n      \"recommendation\": \"按实际 LCD 排线确认连接器的型号、间距和触点朝向，换成对应的 FPC 封装。再按新封装核对 J_LCD.1~12 的引脚映射（GND/VCC/BL_A/BL_K/信号）。\"\n    },\n    {\n      \"category\": \"BOM_SUPPLY\",\n      \"severity\": \"P2\",\n      \"target\": \"R7\",\n      \"evidence\": \"G5_BOM_LCSC：R7（24R，R0805）的 lcsc='TBD'，不符合 ^C\\\\d+$ 格式。同参数的 R8 已经填了 C17576。\",\n      \"recommendation\": \"R7 补上和 R8 相同规格的立创编号（24Ω 0805），确认库存后锁定。\"\n    },\n    {\n      \"category\": \"BOM_SUPPLY\",\n      \"severity\": \"P2\",\n      \"target\": \"BOARD\",\n      \"evidence\": \"U1(C9900078766)、U_AMP(C9900012194)、U_CHG(C9900216472)、U_MIC(C9900022283)、J_LCD(C9900022282)、SW2/SW3/SW4(C9900006581) 都用 C99xxxxxxxx 编号，看起来是自建库或占位编号，不像立创现货料号。\",\n      \"recommendation\": \"逐一核实能否在 JLC/LCSC 下单。不能采购的改为客供料或手焊，在 BOM 里标注；或者换成标准料号，避免 SMT 贴片时缺料。\"\n    },\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P2\",\n      \"target\": \"U3\",\n      \"evidence\": \"U3 是 SN74LVC245ADWR，DIR(U3.1) 接 V_PERIPH，方向为 A→B，引脚 2~8 与 18~12 一一对应且正确。但 U3.9(A8)、U3.11(B8)、U3.19(OE#)、U3.10(GND) 都不在可见网络中（GND 列表被截断 +31）。\",\n      \"recommendation\": \"确认 U3.19(OE#) 接 GND，否则所有输出都处于高阻。U3.10 要接 GND。闲置的 A8 输入（U3.9）要拉到 GND 或 V_PERIPH，不能悬空。\"\n    },\n    {\n      \"category\": \"PIN_STRAPPING\",\n      \"severity\": \"P2\",\n      \"target\": \"U1\",\n      \"evidence\": \"U1（ESP32-S31-Zero，18P 自建封装）的 IO 上接了大量上下拉。下拉：R14~R22（100k，R17 为 10k），对应 LCD_SCLK/MOSI/DC/I2S/PA_SD/LCD_BL_PWM。上拉：R9~R13 → ESP_3V3。VBAT_ADC 接 U1.5。\",\n      \"recommendation\": \"对照模块引脚表核实 U1.1~U1.15 对应的 GPIO。GPIO0 不能接下拉，否则上电会进下载模式。GPIO45/GPIO46/GPIO3 的上下拉要满足启动要求。VBAT_ADC 必须接在 ADC1 通道上，ADC2 和 WiFi 冲突。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P2\",\n      \"target\": \"LCD_BL_A\",\n      \"evidence\": \"背光回路为 VSYS → R7(24R) → BL_MID → R8(24R) → LCD_BL_A，再经 J_LCD.11 → Q2(AO3400A) 到 GND，总限流 48Ω。VSYS 约 2.9~3.9V，背光 LED 正向压降约 2.9~3.2V，电流约在 0~15mA 之间大幅变化。\",\n      \"recommendation\": \"背光改由稳压轨供电，或者换成恒流驱动/升压背光驱动。至少按 LCD 规格书核算 VSYS 最低值时的背光电流，再调整 R7/R8 的阻值。\"\n    },\n    {\n      \"category\": \"AUDIO_RF_LAYOUT\",\n      \"severity\": \"P2\",\n      \"target\": \"U_AMP\",\n      \"evidence\": \"U_AMP（MAX98357A，(37.50,42.50)）的 VSYS 引脚 U_AMP.4/U_AMP.7 附近没有去耦电容。最近的 VSYS 电容 C9 在(45.50,28.50)，相距约 16 mm；C1/C2 在 y≈5~8.5 mm。U1.18（(36.25,63.00)）附近同样没有 VSYS 电容。\",\n      \"recommendation\": \"在 U_AMP.7 旁边加 10uF 加 100nF 去耦，在 U1.18 旁边加 10uF 加 100nF。D 类功放的电源和 GND 回流路径要短，并远离 I2S 时钟线。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P2\",\n      \"target\": \"U3\",\n      \"evidence\": \"U3 在 BOTTOM 层(20.50,36.50)，VCC 为 U3.20（V_PERIPH）。最近的 V_PERIPH 去耦电容 C7/C8 在 TOP 层(13.50/17.50,26.50)，相距约 10 mm 以上，而且不在同一面。\",\n      \"recommendation\": \"在 U3.20 旁边（BOTTOM 层或正对的位置）加一颗 100nF 去耦，经就近过孔接 GND。\"\n    },\n    {\n      \"category\": \"AUDIO_RF_LAYOUT\",\n      \"severity\": \"P2\",\n      \"target\": \"U_MIC\",\n      \"evidence\": \"U_MIC（INMP441，(8.50,42.00)）的封装是 CONN-TH_6P-P3.50_KEFA 3.5mm 间距端子，常见 INMP441 模块为 2.54mm 排针。另有一个 3.00x3.00mm NPTH(a6129e7565cbaf8d) 正好落在 U_MIC 中心(8.50,42.00)。U_MIC.3/U_MIC.6（GND、L/R）不在可见网络中。\",\n      \"recommendation\": \"核实模块的引脚间距并修正封装。确认这个 NPTH 是声孔，且和模块麦克风位置对齐。L/R 脚要明确接 GND 或 V_PERIPH，固定声道，不能悬空。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P2\",\n      \"target\": \"U1\",\n      \"evidence\": \"G1_SILK_OVER_PAD：板级字符串 'ERR_SILK_PAD' 与 U1.1 阻焊开窗重叠。\",\n      \"recommendation\": \"删除或移走 'ERR_SILK_PAD' 字符串，让丝印离开所有焊盘开窗至少 0.15 mm。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P2\",\n      \"target\": \"R4\",\n      \"evidence\": \"G1：以下位号丝印压在焊盘上：'R3' 压 R4.1，'R6' 压 C5.1，'R7' 压 R8.1，'C1' 压 C1.2。位号压错器件会造成装配识别混淆。\",\n      \"recommendation\": \"移动这几个位号丝印，放到各自器件旁边的空白处，离开阻焊开窗。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"INFO\",\n      \"target\": \"U2\",\n      \"evidence\": \"G1：U2.4/U2.5、R3.2、D1.1、C4.1、SW2.3、SW3.3、SW4.3 的封装自带丝印和阻焊开窗重叠（标注为封装内固有图元）。板厂通常会自动裁剪，但仍不规范。\",\n      \"recommendation\": \"修正对应封装库的丝印外框，让丝印离开焊盘开窗，然后更新到 PCB。\"\n    },\n    {\n      \"category\": \"OTHER\",\n      \"severity\": \"INFO\",\n      \"target\": \"U_AMP\",\n      \"evidence\": \"U_AMP.4（GAIN）和 U_AMP.7（VIN）同接 VSYS。PA_SD 经 R17(10k) 下拉，默认关断。\",\n      \"recommendation\": \"确认 GAIN 接 VDD 时的增益（MAX98357A 约 6dB）满足音量需求。PA_SD 拉高时，电平要满足 SD_MODE 的声道选择阈值。\"\n    }\n  ]\n}\n",
+  "sandbox_isolated": true
+}

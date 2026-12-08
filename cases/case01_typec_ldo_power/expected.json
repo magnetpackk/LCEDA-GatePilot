@@ -1,0 +1,18 @@
+{
+  "case_id": "case01_typec_ldo_power",
+  "description": "干净 2 层电源与 3.0V LDO 基准子板（0 BLOCK，PASS/CONDITIONAL_PASS 基线案例）",
+  "dfm_verdict": "CONDITIONAL_PASS",
+  "allowed_verdicts": [
+    "PASS",
+    "CONDITIONAL_PASS"
+  ],
+  "must_find_any_targets": [
+    "U2",
+    "U_CHG",
+    "D1",
+    "Q1",
+    "VSYS",
+    "BOARD"
+  ],
+  "max_hallucinations": 2
+}

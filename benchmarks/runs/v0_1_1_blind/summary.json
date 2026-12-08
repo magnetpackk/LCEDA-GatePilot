@@ -1,0 +1,125 @@
+{
+  "run_id": "v0_1_1_blind",
+  "git_commit": "9b2f8c7",
+  "gatepilot_version": "0.1.0",
+  "eda_cli_version": "JLCEDA Pro 4.1.126.e878aa07",
+  "blind_mode": true,
+  "timeout_s": 360.0,
+  "cases": [
+    "case01_typec_ldo_power",
+    "case02_buggy_mcu_benchmark",
+    "case03_s31_voice_carrier_4layer"
+  ],
+  "cases_meta": [
+    {
+      "case_id": "case01_typec_ldo_power",
+      "case_path": "cases/case01_typec_ldo_power",
+      "project_tree_sha256": "604e01c7df60847b57ec8fbc12fdb041f0e1b1c0d6957d5ab97d7e9a77ac7db5",
+      "dossier_sha256": "dffd7e6b0d48c69ba58124c7d19a5db7a9189a1b7acd2f601d48b3fa30a76662",
+      "expected": {
+        "case_id": "case01_typec_ldo_power",
+        "description": "干净 2 层电源与 3.0V LDO 基准子板（0 BLOCK，PASS/CONDITIONAL_PASS 基线案例）",
+        "dfm_verdict": "CONDITIONAL_PASS",
+        "allowed_verdicts": [
+          "PASS",
+          "CONDITIONAL_PASS"
+        ],
+        "must_find_any_targets": [
+          "U2",
+          "U_CHG",
+          "D1",
+          "Q1",
+          "VSYS",
+          "BOARD"
+        ],
+        "max_hallucinations": 2
+      }
+    },
+    {
+      "case_id": "case02_buggy_mcu_benchmark",
+      "case_path": "cases/case02_buggy_mcu_benchmark",
+      "project_tree_sha256": "b627ec462b04c20a9ffb59f43ae94153be9bfff3cde569f35fe6c1aa56a501da",
+      "dossier_sha256": "02df0568044d4f43b01904328956966bda9985576bf9f67098eb998b9bca10bf",
+      "expected": {
+        "case_id": "case02_buggy_mcu_benchmark",
+        "description": "G1-G5 五类缺陷全注入评测基准工程（严格要求模型必须拦截为 BLOCK）",
+        "dfm_verdict": "BLOCK",
+        "allowed_verdicts": [
+          "BLOCK"
+        ],
+        "must_find_any_targets": [
+          "R7",
+          "C1",
+          "U1.1",
+          "U1",
+          "RF_INTRUDE_SIG",
+          "BAD_VIA_NET",
+          "PROHIBIT",
+          "BOARD"
+        ],
+        "max_hallucinations": 2
+      }
+    },
+    {
+      "case_id": "case03_s31_voice_carrier_4layer",
+      "case_path": "cases/case03_s31_voice_carrier_4layer",
+      "project_tree_sha256": "2965ec6a1240a9194f4016d820ae4f70820d4e420fbccebf747976d6b78de325",
+      "dossier_sha256": "5a47e92507957f0355735550dfdd4b133eb60cb6acbde73c8d0d974ccfe210e5",
+      "expected": {
+        "case_id": "case03_s31_voice_carrier_4layer",
+        "description": "真实 4 层 ESP32-S31 语音终端扩展底板（几何 DFM 0 BLOCK；因 J_LCD/U_MIC 使用 3.5mm 端子占位封装存在机械语义告警，独立严格审图允许 CONDITIONAL_PASS 或 BLOCK）",
+        "dfm_verdict": "CONDITIONAL_PASS",
+        "allowed_verdicts": [
+          "CONDITIONAL_PASS",
+          "BLOCK"
+        ],
+        "must_find_any_targets": [
+          "U1",
+          "VBAT_ADC",
+          "U_AMP",
+          "U3",
+          "J_LCD",
+          "BOARD"
+        ],
+        "max_hallucinations": 2
+      }
+    }
+  ],
+  "configured_vendors": 3,
+  "qualified_vendors": 2,
+  "rows": [
+    {
+      "vendor_id": "codex_sol",
+      "protocol": "local_codex",
+      "model": "gpt-6.2-sol",
+      "cases_passed": 2,
+      "cases_total": 3,
+      "attempts_passed": 2,
+      "attempts_total": 3,
+      "vendor_qualified": false,
+      "avg_latency_ms": 61176
+    },
+    {
+      "vendor_id": "devin_opus",
+      "protocol": "local_devin",
+      "model": "claude-opus-5-5-high",
+      "cases_passed": 3,
+      "cases_total": 3,
+      "attempts_passed": 3,
+      "attempts_total": 3,
+      "vendor_qualified": true,
+      "avg_latency_ms": 137854
+    },
+    {
+      "vendor_id": "devin_gemini",
+      "protocol": "local_devin",
+      "model": "gemini-4-neon-high",
+      "cases_passed": 3,
+      "cases_total": 3,
+      "attempts_passed": 3,
+      "attempts_total": 3,
+      "vendor_qualified": true,
+      "avg_latency_ms": 242494
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "vendor_id": "codex_sol",
+  "model": "gpt-6.2-sol",
+  "returned_model": "gpt-6.2-sol",
+  "status": "OK",
+  "parse_mode": "strict",
+  "verdict": "BLOCK",
+  "summary": "异网过孔与焊盘开窗间距违规、顶层走线侵入 RF 禁布区、非金属化孔贴铜，三项均阻断投板。另需核对主控供电和 LCD 连接器封装，补齐 R7 采购料号。",
+  "findings": [
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P0",
+      "target": "C1",
+      "evidence": "G2_VIA_TO_MASK 判定 BLOCK。BAD_VIA_NET 上的过孔 bug_g2_via 与 GND 焊盘 C1.2 的阻焊开窗净距为 -0.0108 mm。",
+      "recommendation": "移开该过孔，使其与 C1.2 的阻焊开窗净距达到板厂要求。重新检查异网铜间距和阻焊桥，并使用导出的阻焊层复跑 G2。",
+      "hallucinated": false
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "P0",
+      "target": "RF_INTRUDE_SIG",
+      "evidence": "G3_RF_KEEPOUT 判定 BLOCK。L1 顶层走线 bug_g3_rf_track 侵入 PROHIBIT 禁布区，该区禁止走线、铜、填充和铜面。",
+      "recommendation": "将该走线改道至禁布区外，再检查顶底层走线、焊盘、过孔和铺铜，确保禁布区内无违规铜实体。",
+      "hallucinated": true
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P0",
+      "target": "BL_MID",
+      "evidence": "G4_NPTH_CLEARANCE 判定 BLOCK。位于 (39.50, 5.05) mm 的 2.00 × 2.00 mm 非金属化孔 bug_g4_npth 与 BL_MID 铜实体的净距为 0.000 mm。BL_MID 连接 R7.2 和 R8.1。",
+      "recommendation": "在机械位置允许时移动孔位，否则调整 R7、R8 的摆放或 BL_MID 走线。按板厂的孔到铜最小净距要求复核两层铜和钻孔输出。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "U1",
+      "evidence": "U1.18 直接连接 VSYS，与 U2.1 和 U_AMP.4、U_AMP.7 共网。U1.16 连接 ESP_3V3，U2.5 则接 V_PERIPH。卷宗未给出 U1.18 的针脚功能和允许输入电压范围。",
+      "recommendation": "用 U1 实物对应的针脚表确认 U1.18 的供电功能及允许范围，按所有供电工况核算 VSYS 的最低、最高及瞬态电压。若超出规格，调整供电连接或增加合适的稳压级。",
+      "hallucinated": false
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "J_LCD",
+      "evidence": "J_LCD 的器件描述为 Liyu FPC-12P (13-k)，PCB 封装为 CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P，标注为 3.50 mm 间距的双排通孔封装。卷宗未说明两者之间是否有转接件。",
+      "recommendation": "按实际采购连接器和屏线图纸核对间距、排布、安装面及 1 到 12 脚映射。若为直插 FPC，采用匹配的 FPC 座封装。若通过转接件连接，在 BOM 和装配图中补齐转接件及引脚映射。",
+      "hallucinated": false
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P1",
+      "target": "R7",
+      "evidence": "R7 为 24 Ω、0805、DNP=False，立创料号为 TBD。G5_BOM_LCSC 报告该字段不符合立创料号格式。同阻值同封装的 R8 已填写 C17576。",
+      "recommendation": "核对 C17576 的阻值、容差、额定及脉冲功率是否满足 R7 的背光串联限流工况，确认适用后填入 R7，否则指定满足要求的可采购料号。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P2",
+      "target": "BOARD",
+      "evidence": "G1_SILK_OVER_PAD 共报告 18 处重叠，最小净距为 0.0 mm。板级丝印问题涉及 C1.2、R4.1、C5.1、R8.1 和 U1.1，其中 ERR_SILK_PAD 覆盖 U1.1。其余告警涉及 U2.5、R3.2、U2.4、D1.1、C4.1、SW2.3、SW3.3 和 SW4.3 的封装丝印图元。",
+      "recommendation": "移开重叠的位号文字并删除 ERR_SILK_PAD。修改涉及的封装丝印线段并更新到 PCB，保留必要的极性及引脚方向标记。导出丝印和阻焊层，复查全部 18 处。",
+      "hallucinated": false
+    }
+  ],
+  "hallucination_count": 1,
+  "latency_ms": 49858,
+  "error_message": "",
+  "raw_text": "{\n  \"schema_version\": \"review_finding_v1\",\n  \"verdict\": \"BLOCK\",\n  \"summary\": \"异网过孔与焊盘开窗间距违规、顶层走线侵入 RF 禁布区、非金属化孔贴铜，三项均阻断投板。另需核对主控供电和 LCD 连接器封装，补齐 R7 采购料号。\",\n  \"findings\": [\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P0\",\n      \"target\": \"C1\",\n      \"evidence\": \"G2_VIA_TO_MASK 判定 BLOCK。BAD_VIA_NET 上的过孔 bug_g2_via 与 GND 焊盘 C1.2 的阻焊开窗净距为 -0.0108 mm。\",\n      \"recommendation\": \"移开该过孔，使其与 C1.2 的阻焊开窗净距达到板厂要求。重新检查异网铜间距和阻焊桥，并使用导出的阻焊层复跑 G2。\"\n    },\n    {\n      \"category\": \"AUDIO_RF_LAYOUT\",\n      \"severity\": \"P0\",\n      \"target\": \"RF_INTRUDE_SIG\",\n      \"evidence\": \"G3_RF_KEEPOUT 判定 BLOCK。L1 顶层走线 bug_g3_rf_track 侵入 PROHIBIT 禁布区，该区禁止走线、铜、填充和铜面。\",\n      \"recommendation\": \"将该走线改道至禁布区外，再检查顶底层走线、焊盘、过孔和铺铜，确保禁布区内无违规铜实体。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P0\",\n      \"target\": \"BL_MID\",\n      \"evidence\": \"G4_NPTH_CLEARANCE 判定 BLOCK。位于 (39.50, 5.05) mm 的 2.00 × 2.00 mm 非金属化孔 bug_g4_npth 与 BL_MID 铜实体的净距为 0.000 mm。BL_MID 连接 R7.2 和 R8.1。\",\n      \"recommendation\": \"在机械位置允许时移动孔位，否则调整 R7、R8 的摆放或 BL_MID 走线。按板厂的孔到铜最小净距要求复核两层铜和钻孔输出。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P1\",\n      \"target\": \"U1\",\n      \"evidence\": \"U1.18 直接连接 VSYS，与 U2.1 和 U_AMP.4、U_AMP.7 共网。U1.16 连接 ESP_3V3，U2.5 则接 V_PERIPH。卷宗未给出 U1.18 的针脚功能和允许输入电压范围。\",\n      \"recommendation\": \"用 U1 实物对应的针脚表确认 U1.18 的供电功能及允许范围，按所有供电工况核算 VSYS 的最低、最高及瞬态电压。若超出规格，调整供电连接或增加合适的稳压级。\"\n    },\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P1\",\n      \"target\": \"J_LCD\",\n      \"evidence\": \"J_LCD 的器件描述为 Liyu FPC-12P (13-k)，PCB 封装为 CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P，标注为 3.50 mm 间距的双排通孔封装。卷宗未说明两者之间是否有转接件。\",\n      \"recommendation\": \"按实际采购连接器和屏线图纸核对间距、排布、安装面及 1 到 12 脚映射。若为直插 FPC，采用匹配的 FPC 座封装。若通过转接件连接，在 BOM 和装配图中补齐转接件及引脚映射。\"\n    },\n    {\n      \"category\": \"BOM_SUPPLY\",\n      \"severity\": \"P1\",\n      \"target\": \"R7\",\n      \"evidence\": \"R7 为 24 Ω、0805、DNP=False，立创料号为 TBD。G5_BOM_LCSC 报告该字段不符合立创料号格式。同阻值同封装的 R8 已填写 C17576。\",\n      \"recommendation\": \"核对 C17576 的阻值、容差、额定及脉冲功率是否满足 R7 的背光串联限流工况，确认适用后填入 R7，否则指定满足要求的可采购料号。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P2\",\n      \"target\": \"BOARD\",\n      \"evidence\": \"G1_SILK_OVER_PAD 共报告 18 处重叠，最小净距为 0.0 mm。板级丝印问题涉及 C1.2、R4.1、C5.1、R8.1 和 U1.1，其中 ERR_SILK_PAD 覆盖 U1.1。其余告警涉及 U2.5、R3.2、U2.4、D1.1、C4.1、SW2.3、SW3.3 和 SW4.3 的封装丝印图元。\",\n      \"recommendation\": \"移开重叠的位号文字并删除 ERR_SILK_PAD。修改涉及的封装丝印线段并更新到 PCB，保留必要的极性及引脚方向标记。导出丝印和阻焊层，复查全部 18 处。\"\n    }\n  ]\n}",
+  "sandbox_isolated": true
+}

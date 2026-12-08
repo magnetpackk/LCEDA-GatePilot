@@ -82,12 +82,16 @@ def _sanitize_c_ident(raw: str, prefix: str = "PIN") -> str:
 
 
 def _parse_ohms(comp: ComponentInfo) -> float | None:
-    text = f"{comp.value} {comp.manufacturer_part} {comp.device_name}".upper().replace("Ω", "R")
-    m = re.search(r"(?<![A-Z0-9])(\d+(?:\.\d+)?)\s*(K|M|R|OHM)?(?![A-Z])", text)
+    text = f"{comp.value} {comp.manufacturer_part} {comp.device_name}".upper()
+    text = text.replace("KΩ", "K").replace("MΩ", "M").replace("Ω", "R").replace("OHM", "R")
+    m = re.search(r"(?<![A-Z0-9.])(\d+(?:\.\d+)?)\s*(K|M|R)(?![A-Z0-9])", text)
     if not m:
-        return None
+        m = re.search(r"(?<![A-Z0-9.])(\d+(?:\.\d+)?)(?![A-Z0-9])", text)
+        if not m:
+            return None
+        return float(m.group(1))
     val = float(m.group(1))
-    unit = m.group(2) or "R"
+    unit = m.group(2)
     if unit == "K":
         return val * 1_000.0
     if unit == "M":

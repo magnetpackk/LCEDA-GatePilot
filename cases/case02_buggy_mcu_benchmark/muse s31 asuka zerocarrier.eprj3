@@ -1,0 +1,96 @@
+{
+  "name": "Case02_Buggy_MCU_Benchmark",
+  "owner_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "creator_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "created_at": "2026-12-07 20:15:40",
+  "updated_at": "2026-12-07 20:15:40",
+  "modifier_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "content": "Muse S31 Asuka ZeroCarrier - Standalone 2L ENIG carrier PCB for ESP32-S31-Zero",
+  "archive": false,
+  "cbb_project": 0,
+  "thumb": "",
+  "ticket": 1,
+  "g_ticket": 1,
+  "boards": [],
+  "block_symbol_attrs_groups": {},
+  "default_sheet": "97993a8b534b777a",
+  "branch_uuid": "",
+  "pcb_count": 0,
+  "format": "folder",
+  "profile": {
+    "boards": {
+      "f2ebfc76b2cfe08b": {
+        "uuid": "f2ebfc76b2cfe08b",
+        "title": "Board1",
+        "zIndex": 1
+      }
+    },
+    "schematics": {
+      "9a6b3f431946adae": {
+        "uuid": "9a6b3f431946adae",
+        "name": "Schematic1_1",
+        "board": "f2ebfc76b2cfe08b",
+        "source": "",
+        "version": "1796657054481",
+        "updateTime": 1796657054481
+      }
+    },
+    "sheets": {
+      "8d7f3b7667929827": {
+        "uuid": "8d7f3b7667929827",
+        "title": "P1",
+        "schematic_uuid": "9a6b3f431946adae",
+        "zIndex": 1,
+        "source": "",
+        "version": "1796657054481",
+        "updateTime": 1796657054481
+      }
+    },
+    "pcbs": {
+      "37e780bae1642235": {
+        "uuid": "37e780bae1642235",
+        "title": "PCB1",
+        "board": "f2ebfc76b2cfe08b",
+        "parent_uuid": "",
+        "source": "",
+        "version": "1796693235032",
+        "updateTime": 1796693235032
+      }
+    },
+    "panels": {
+      "1243f33f82dfdb95": {
+        "uuid": "1243f33f82dfdb95",
+        "title": "Panel1",
+        "zIndex": null
+      }
+    },
+    "blockSymbols": {},
+    "owner": {
+      "uuid": "0819f05c4eef4c71ace90d822a990e87"
+    },
+    "simSchematics": {},
+    "simulations": {}
+  },
+  "config": {
+    "defaultSheet": "97993a8b534b777a",
+    "settings": {
+      "UNIVERSAL": {
+        "dataType": "UNIVERSAL",
+        "data": {
+          "allowLibRename": true,
+          "defaultNetName": true,
+          "wireMultipleNet": true,
+          "netFlagCrossLayerConnection": true,
+          "netLabelCrossPageConnection": true,
+          "busGenerateNetClass": true,
+          "relevanceDisplayRow": "SINGLE",
+          "relevanceBelongSchPage": "NAME",
+          "relevanceLocation": "ZONE",
+          "multipartCrossLayer": true,
+          "nonElectronicAddIntoBom": false,
+          "nonElectronicUpdatePcb": false
+        }
+      }
+    }
+  }
+}

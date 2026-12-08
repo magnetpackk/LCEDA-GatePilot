@@ -1,0 +1,77 @@
+{
+  "schema_version": "review_finding_v1",
+  "verdict": "CONDITIONAL_PASS",
+  "summary": "原理图拓扑基本正确。J_BAT 经 Q1(AO3401) 高边开关接到 VBAT_SW，再经 D1 防反接接到 VSYS，最后由 U2(ME6211C30) 输出 V_PERIPH。Q1 的栅源上拉、U2 各引脚(VIN/VSS/CE/VOUT)和输入输出电容都接对了，没有发现阻断性(P0/P1)问题。不过有几项需要在下单前复核或优化：U2、C4、R3 三个器件靠得很近，需要跑 DRC；D1 的压降让 LDO 余量变小；EN 分压起不到欠压保护作用；栅极走线很长且没有软启动；整板没有铺铜，也没有过孔。",
+  "findings": [
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P2",
+      "target": "C4",
+      "evidence": "U2 中心在 (31.50,5.50)mm(SOT-23-5，引脚跨距 LS2.8)，C4 中心在 (30.00,8.20)mm(C1206，旋转 180°)，R3 中心在 (31.50,10.00)mm(R0805)。C4 与 U2 的 Y 向中心距只有 2.70mm，C4 与 R3 只有 1.80mm，而且 X 方向互相重叠。按常见封装焊盘尺寸估算，C4 焊盘与 U2 上排引脚焊盘、R3 焊盘之间的间隙可能只有约 0.1~0.5mm。",
+      "recommendation": "先用实际焊盘尺寸跑 DRC，确认焊盘间距 ≥0.3mm、阻焊桥和丝印都不压焊盘。如果不满足，把 C4 往 -X 方向(或 R3 往 +Y 方向)挪 0.5~1.0mm，同时保持 C4 离 U2.5 的回路尽量短。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "D1",
+      "evidence": "电源路径是 VBAT → Q1 → VBAT_SW → D1(PMEG3050BEP，阳极 D1.2 接 VBAT_SW，阴极 D1.1 接 VSYS) → U2.1(VIN)。U2 为 ME6211C30，固定输出 3.0V。D1 的肖特基正向压降会直接扣掉 LDO 的输入余量，锂电池在放电后段(约 3.3V 以下)时 U2 会进入压差区。",
+      "recommendation": "先确认 D1 是否必须保留。它目前起防反接作用，因为 J_BAT 用的是 2.54mm 无防呆排针。可以改用带防呆的电池座再去掉 D1，或者改用 P-MOS 理想二极管方案。如果保留 D1，需要按最大负载电流核算 VBAT 最低工作电压下 V_PERIPH 是否仍在规格内。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "LDO_EN",
+      "evidence": "R3(10k) 接在 VSYS 与 LDO_EN 之间，R4(100k) 接在 LDO_EN 与 GND 之间，分压比 100/110≈0.91，接到 U2.3(CE)。ME6211 的 CE 是逻辑电平阈值，按这个比例只有 VSYS 降到很低时才会关断，起不到电池欠压锁定的作用。同时这个分压在开机状态下会持续消耗约 VSYS/110kΩ(约 30µA)。",
+      "recommendation": "如果只是需要常开使能，把 CE 直接接 VSYS(或用 ≥1MΩ 上拉)，去掉 R4 以节省静态电流。如果需要欠压保护，应改用专门的电压检测芯片或带 UVLO 的 LDO，不要依赖这个分压。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "Q1",
+      "evidence": "PWR_GATE 网络由 Q1.1(栅极)、R1.1(100k 上拉到 VBAT)和 SW1.2 组成。SW1 闭合时栅极被直接拉到 GND，Q1 硬开通，没有任何栅极 RC。VSYS 上的负载电容有 C1、C2(各 47uF)加 C3(10uF)，共约 104µF，开机瞬间会从锂电池抽出较大的浪涌电流。",
+      "recommendation": "在 Q1 栅极串一个 1k~10k 电阻，并在栅源之间并联 10nF~100nF 电容，把开通时间拉长到毫秒级。然后核对 AO3401 的 SOA 和 D1 的浪涌电流额定值(IFSM)。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P2",
+      "target": "PWR_GATE",
+      "evidence": "SW1 放在 (21.50,45.50)mm，而 Q1/R1 在 (24.50,9.5~13.5)mm 附近，PWR_GATE 走线长约 30mm 以上。这是一个只靠 100k 上拉的高阻抗栅极节点，另一端连到用户会直接接触的拨动开关。",
+      "recommendation": "在 Q1 栅极附近加一个对 VBAT 的小电容(兼作上一条的软启动电容)，或者在 SW1 端加 ESD/TVS 器件，防止静电或耦合噪声误开通、击穿 Q1 栅极。PWR_GATE 走线尽量与 GND 并行布线。"
+    },
+    {
+      "category": "OTHER",
+      "severity": "P2",
+      "target": "BOARD",
+      "evidence": "卷宗显示 Vias: 0、Regions: 0，两层板，270 条走线，整板没有任何铺铜区域，也没有过孔。所有 GND(C1.2、C2.2、C3.2、C4.2、J_BAT.2、R2.2、R4.2、SW1.1、U2.2)全靠走线连接。",
+      "recommendation": "在 BOTTOM 层(最好 TOP 层也加)铺一整块 GND，并在 U2.2、C3.2、C4.2 附近打 GND 过孔，降低 LDO 输入输出回路的阻抗，也改善抗干扰能力。至少保证 C3→U2.2 和 C4→U2.2 的接地回路短而宽。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "J_BAT",
+      "evidence": "J_BAT 是 'LiPo BAT_2P'，封装为 HDR-TH_2P-P2.54-V-M。板上没有充电管理和电池过放保护，也没有欠压关断(见 LDO_EN 一条)。SW1 打开期间 U2 静态电流、R3/R4 分压、R1 和 R2(各 100k)会持续耗电，直到电池电量耗尽。",
+      "recommendation": "确认所用锂电池自带保护板(PCM)。如果没有，需要在板上增加过放保护或电压检测关断电路。同时建议把 2.54mm 排针换成带防呆的电池座，从结构上避免接反。"
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "INFO",
+      "target": "R2",
+      "evidence": "R2 的 mfg 字段是 '0805W8F1003T5E'，而 R1、R4 的 mfg 字段是 '100k'，三者 LCSC 编号相同(C149504)。BOM 描述字段写法不统一。",
+      "recommendation": "统一 R1、R2、R4 的 Value/MPN 字段(都写成 100k 并附 MPN)，避免 BOM 合并或替料时出现歧义。"
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "INFO",
+      "target": "C1",
+      "evidence": "C1、C2 为 47uF/C1206(C96123)，C3、C4 为 10uF/C1206(C14860)。卷宗没有给出这些电容的额定电压和介质类型，而 VSYS 最高可接近满电电池电压 4.2V。",
+      "recommendation": "核对 C1~C4 的额定电压(建议 ≥10V)和 X5R/X7R 介质，并考虑直流偏压下容值会明显下降，确认 U2 输入输出端的有效电容仍满足 ME6211 的稳定性要求。"
+    },
+    {
+      "category": "OTHER",
+      "severity": "INFO",
+      "target": "BOARD",
+      "evidence": "板框为 48.0×75.0mm，Holes(NPTH): 0。除 SW1 外，所有器件都集中在 Y<17mm 的区域，C3 中心离板边 Y=0 只有 2.0mm。",
+      "recommendation": "确认是否需要安装孔或定位孔；检查 C3 焊盘和丝印离板边的距离是否满足板厂和 V-cut/铣边的要求；可以在 VSYS、V_PERIPH、GND 上加测试点，方便量产测试。"
+    }
+  ]
+}

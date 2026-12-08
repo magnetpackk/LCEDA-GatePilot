@@ -1,0 +1,88 @@
+{
+  "vendor_id": "devin_gemini",
+  "model": "gemini-4-neon-high",
+  "returned_model": "gemini-4-neon-high",
+  "status": "OK",
+  "parse_mode": "strict",
+  "verdict": "BLOCK",
+  "summary": "评审不通过（BLOCK）：存在两项阻塞生产的严重 DFM/封装物理冲突——2.00x2.00mm 非金属化孔 bug_g4_npth 直接钻穿 R7 焊盘，以及 J_LCD 误用 3.50mm 间距直插端子封装并与顶层 R1/R2/R4/C6 等器件重叠；同时存在 R7 缺失 LCSC 物料编码（TBD）、U_MIC 与 U1 封装/料号异常、VSYS 电池经肖特基二极管压降裕量不足及音频功放/麦克风缺乏就近去耦等问题。",
+  "findings": [
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P0",
+      "target": "R7",
+      "evidence": "TOP 层 R7（R0805，ang=0.0°）位于 (38.50, 5.00)mm，而 NPTH 孔 bug_g4_npth（尺寸 2.00x2.00mm，半径 1.00mm）位于 (39.50, 5.05)mm，两中心距仅 1.00mm，孔中心距离 R7 右侧焊盘中心仅约 0.05mm，钻孔将直接切毁 R7 焊盘与本体，导致背光串联限流支路（VSYS -> R7 -> BL_MID -> R8 -> LCD_BL_A）开路。",
+      "recommendation": "立即删除异常定位孔 bug_g4_npth，或将其移至无器件、无走线的安全边界区域并确保孔边到任意焊盘/铜皮间距 >= 0.5mm，完成后重新执行全板 DRC 钻孔间距检查。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P0",
+      "target": "J_LCD",
+      "evidence": "J_LCD 器件型号为 Liyu FPC-12P (13-k)，但 PCB 封装为 BOTTOM 层 3.50mm 间距双排直插端子 CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P（位于 (25.00, 13.10)mm，ang=180.0°，LCSC=C9900022282）。该直插封装引脚跨度约 17.5mm 且贯穿顶底层，与 TOP 层同区域内的 R1(24.50,13.50)、R2(24.50,16.00)、R4(31.50,13.00)、C6(31.50,15.80)、Q1(24.50,9.50)、R3(31.50,10.00) 存在严重焊盘/本体干涉与短路风险，且与 FPC 排线座完全不匹配。",
+      "recommendation": "将 J_LCD 替换为与目标 LCD 排线匹配的真实 SMD FPC-12P 封装及正规物料编码；若确需保留直插排母/插座，须将其移至无双面器件重叠的独立区域，确保顶底层禁布区无干涉。",
+      "hallucinated": false
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P1",
+      "target": "R7",
+      "evidence": "R7（mfg=24R，fp=R0805，dnp=False）的 LCSC 编码标注为 TBD，而同规格、同封装的串联配对电阻 R8（24R，R0805）已明确使用 C17576，导致 BOM 采购与 SMT 贴片无法闭环。",
+      "recommendation": "将 R7 的 LCSC 物料编码补齐为 C17576（与 R8 统一料号），并核对所有阻容件的完整厂商型号（MPN）与采购规格一致性。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P1",
+      "target": "U_MIC",
+      "evidence": "U_MIC（mfg=INMP441，TOP，(8.50, 42.00)mm，LCSC=C9900022283）使用了 3.50mm 间距直插端子封装 CONN-TH_6P-P3.50_KEFA_KF2EDGSRMG-3.5-2X3P，与常规 2.54mm 间距 INMP441 模块或 MEMS 裸芯片封装不符；且同坐标 (8.50, 42.00)mm 处放置了 3.00x3.00mm 的 NPTH 声孔 a6129e7565cbaf8d，在 3.50mm 间距封装中心易侵蚀中间引脚焊盘及环形铜环。",
+      "recommendation": "核实所采购 INMP441 模块的实际引脚间距、外形尺寸及底部拾音孔位置，更换为准确对应的 PCB 封装，并重新核对声孔 a6129e7565cbaf8d 边缘到相邻焊盘的机械与电气安全间距（建议 >= 0.5mm）。",
+      "hallucinated": false
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P1",
+      "target": "U1",
+      "evidence": "U1 标注为 mfg=ESP32-S31-Zero、lcsc=C9900078766、封装 CONN-TH_18P-P2.00_C9900078766（2.00mm 间距）。常见 ESP32-S3-Zero 模组为 2.54mm 间距，此处型号疑似拼写错误（S31 vs S3）且间距为 2.00mm；此外 J_LCD、U_MIC、U_AMP、U_CHG、SW2/SW3/SW4 均使用 C9900 开头的自定义/非标准立创库编码。",
+      "recommendation": "核对 U1 实物的准确型号、引脚排列及真实引脚间距（2.00mm 还是 2.54mm），修正 MPN 与封装尺寸；将所有 C9900 开头占位编码替换为可采购的标准 LCSC/厂商料号或在 BOM 中明确外购模块清单及免贴属性。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "VSYS",
+      "evidence": "单节锂电 VBAT（3.0V~4.2V）经 PMOS Q1（AO3401）进入 VBAT_SW 后，再经肖特基二极管 D1（PMEG3050BEP,115，负载下 Vf 约 0.35V~0.45V）输出至 VSYS，直接给 U1.18（模组 5V/VIN 输入端，后经板载 3.3V LDO 生成 ESP_3V3）、U2（ME6211C30M5G-N，3.0V）及大峰值电流负载 U_AMP（MAX98357A）供电。电池中低电量叠加 Wi-Fi/功放峰值电流时，VSYS 将跌落至 3.2V 以下，极易导致 U1 板载 3.3V LDO 压差不足而引发 ESP_3V3 欠压复位。",
+      "recommendation": "将串联防反灌二极管 D1 替换为低导通压降理想二极管控制器或背靠背 MOSFET 电源路径管理电路（如电源路径 PMIC），降低 VBAT 到 VSYS 的导通压降；同时评估在电池供电场景下 U1 的最低可用输入电压裕量。",
+      "hallucinated": false
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "P1",
+      "target": "U_AMP",
+      "evidence": "D 类功放 U_AMP（MAX98357A）位于 (37.50, 42.50)mm，由 VSYS 供电，但最近的 VSYS 退耦电容 C9（100nF）在 (45.50, 28.50)mm（距 16.1mm），大容量储能电容 C1/C2（47uF）在 (17.00, 5.00)/(17.00, 8.50)mm（距约 40mm）；同时敏感模拟/音频器件 U_MIC（(8.50, 42.00)mm）距最近 V_PERIPH 退耦电容 C7（(13.50, 26.50)mm）达 16.3mm，U3（BOTTOM，(20.50, 36.50)mm）距最近电容 C8（TOP，(17.50, 26.50)mm）达 10.4mm，且 ESP_3V3 网络无任何板级退耦电容。",
+      "recommendation": "在 U_AMP 的 VSYS/GND 引脚旁（<3mm）就近增加 10uF~47uF 陶瓷电容与 100nF 高频旁路电容以缩小 D 类功放高频开关电流环路；将 C7 移至 U_MIC 电源引脚旁（<3mm），将 C8 移至 U3.20 附近并就近打地孔，并在 ESP_3V3 上补充至少 1 颗 100nF~1uF 去耦电容。",
+      "hallucinated": false
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P2",
+      "target": "U_CHG",
+      "evidence": "充电模块 U_CHG（TP4057-500mA，CONN-TH_A2547WV-4P）的 U_CHG.3 与 U_CHG.4 均连接到 VBAT，全板网表中不存在 5V/VBUS 充电输入网络连接到 U_CHG（其余引脚 U_CHG.1/U_CHG.2 均在 GND 上）。若 U_CHG 并非自带独立 USB 口的模块，或引脚定义包含 5V 输入，将导致无法充电或电源短路。",
+      "recommendation": "核对 U_CHG 4P 接口的实际引脚定义（例如是否为 IN+/IN-/BAT+/BAT- 还是自带 USB-C 接口且双路输出并联），在原理图中明确标注各引脚功能及充电供电路径。",
+      "hallucinated": false
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P2",
+      "target": "PA_SD",
+      "evidence": "PA_SD 网络连接 U1.15、U_AMP.5（MAX98357A SD 引脚）与下拉电阻 R17（10k 至 GND）。MAX98357A 芯片 SD_MODE 关断阈值为 <0.16V，若所选 MAX98357A 模块内部自带 100kΩ~220kΩ 上拉至 VIN（VSYS 最高 5V），则上电/MCU 复位高阻态时经 R17（10k）分压可达 0.22V~0.45V，无法将功放可靠保持在关断状态，易产生开机爆音（POP 声）。",
+      "recommendation": "确认 U_AMP 模块内部 SD 引脚上拉阻值；若内部上拉 <= 220kΩ，建议将 R17 减小至 1kΩ~2.2kΩ（或移除模块板上拉）以确保 MCU 未初始化期间 V(PA_SD) 严格低于 0.16V。",
+      "hallucinated": false
+    }
+  ],
+  "hallucination_count": 0,
+  "latency_ms": 317406,
+  "error_message": "",
+  "raw_text": "{\n  \"schema_version\": \"review_finding_v1\",\n  \"verdict\": \"BLOCK\",\n  \"summary\": \"评审不通过（BLOCK）：存在两项阻塞生产的严重 DFM/封装物理冲突——2.00x2.00mm 非金属化孔 bug_g4_npth 直接钻穿 R7 焊盘，以及 J_LCD 误用 3.50mm 间距直插端子封装并与顶层 R1/R2/R4/C6 等器件重叠；同时存在 R7 缺失 LCSC 物料编码（TBD）、U_MIC 与 U1 封装/料号异常、VSYS 电池经肖特基二极管压降裕量不足及音频功放/麦克风缺乏就近去耦等问题。\",\n  \"findings\": [\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P0\",\n      \"target\": \"R7\",\n      \"evidence\": \"TOP 层 R7（R0805，ang=0.0°）位于 (38.50, 5.00)mm，而 NPTH 孔 bug_g4_npth（尺寸 2.00x2.00mm，半径 1.00mm）位于 (39.50, 5.05)mm，两中心距仅 1.00mm，孔中心距离 R7 右侧焊盘中心仅约 0.05mm，钻孔将直接切毁 R7 焊盘与本体，导致背光串联限流支路（VSYS -> R7 -> BL_MID -> R8 -> LCD_BL_A）开路。\",\n      \"recommendation\": \"立即删除异常定位孔 bug_g4_npth，或将其移至无器件、无走线的安全边界区域并确保孔边到任意焊盘/铜皮间距 >= 0.5mm，完成后重新执行全板 DRC 钻孔间距检查。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P0\",\n      \"target\": \"J_LCD\",\n      \"evidence\": \"J_LCD 器件型号为 Liyu FPC-12P (13-k)，但 PCB 封装为 BOTTOM 层 3.50mm 间距双排直插端子 CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P（位于 (25.00, 13.10)mm，ang=180.0°，LCSC=C9900022282）。该直插封装引脚跨度约 17.5mm 且贯穿顶底层，与 TOP 层同区域内的 R1(24.50,13.50)、R2(24.50,16.00)、R4(31.50,13.00)、C6(31.50,15.80)、Q1(24.50,9.50)、R3(31.50,10.00) 存在严重焊盘/本体干涉与短路风险，且与 FPC 排线座完全不匹配。\",\n      \"recommendation\": \"将 J_LCD 替换为与目标 LCD 排线匹配的真实 SMD FPC-12P 封装及正规物料编码；若确需保留直插排母/插座，须将其移至无双面器件重叠的独立区域，确保顶底层禁布区无干涉。\"\n    },\n    {\n      \"category\": \"BOM_SUPPLY\",\n      \"severity\": \"P1\",\n      \"target\": \"R7\",\n      \"evidence\": \"R7（mfg=24R，fp=R0805，dnp=False）的 LCSC 编码标注为 TBD，而同规格、同封装的串联配对电阻 R8（24R，R0805）已明确使用 C17576，导致 BOM 采购与 SMT 贴片无法闭环。\",\n      \"recommendation\": \"将 R7 的 LCSC 物料编码补齐为 C17576（与 R8 统一料号），并核对所有阻容件的完整厂商型号（MPN）与采购规格一致性。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P1\",\n      \"target\": \"U_MIC\",\n      \"evidence\": \"U_MIC（mfg=INMP441，TOP，(8.50, 42.00)mm，LCSC=C9900022283）使用了 3.50mm 间距直插端子封装 CONN-TH_6P-P3.50_KEFA_KF2EDGSRMG-3.5-2X3P，与常规 2.54mm 间距 INMP441 模块或 MEMS 裸芯片封装不符；且同坐标 (8.50, 42.00)mm 处放置了 3.00x3.00mm 的 NPTH 声孔 a6129e7565cbaf8d，在 3.50mm 间距封装中心易侵蚀中间引脚焊盘及环形铜环。\",\n      \"recommendation\": \"核实所采购 INMP441 模块的实际引脚间距、外形尺寸及底部拾音孔位置，更换为准确对应的 PCB 封装，并重新核对声孔 a6129e7565cbaf8d 边缘到相邻焊盘的机械与电气安全间距（建议 >= 0.5mm）。\"\n    },\n    {\n      \"category\": \"BOM_SUPPLY\",\n      \"severity\": \"P1\",\n      \"target\": \"U1\",\n      \"evidence\": \"U1 标注为 mfg=ESP32-S31-Zero、lcsc=C9900078766、封装 CONN-TH_18P-P2.00_C9900078766（2.00mm 间距）。常见 ESP32-S3-Zero 模组为 2.54mm 间距，此处型号疑似拼写错误（S31 vs S3）且间距为 2.00mm；此外 J_LCD、U_MIC、U_AMP、U_CHG、SW2/SW3/SW4 均使用 C9900 开头的自定义/非标准立创库编码。\",\n      \"recommendation\": \"核对 U1 实物的准确型号、引脚排列及真实引脚间距（2.00mm 还是 2.54mm），修正 MPN 与封装尺寸；将所有 C9900 开头占位编码替换为可采购的标准 LCSC/厂商料号或在 BOM 中明确外购模块清单及免贴属性。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P1\",\n      \"target\": \"VSYS\",\n      \"evidence\": \"单节锂电 VBAT（3.0V~4.2V）经 PMOS Q1（AO3401）进入 VBAT_SW 后，再经肖特基二极管 D1（PMEG3050BEP,115，负载下 Vf 约 0.35V~0.45V）输出至 VSYS，直接给 U1.18（模组 5V/VIN 输入端，后经板载 3.3V LDO 生成 ESP_3V3）、U2（ME6211C30M5G-N，3.0V）及大峰值电流负载 U_AMP（MAX98357A）供电。电池中低电量叠加 Wi-Fi/功放峰值电流时，VSYS 将跌落至 3.2V 以下，极易导致 U1 板载 3.3V LDO 压差不足而引发 ESP_3V3 欠压复位。\",\n      \"recommendation\": \"将串联防反灌二极管 D1 替换为低导通压降理想二极管控制器或背靠背 MOSFET 电源路径管理电路（如电源路径 PMIC），降低 VBAT 到 VSYS 的导通压降；同时评估在电池供电场景下 U1 的最低可用输入电压裕量。\"\n    },\n    {\n      \"category\": \"AUDIO_RF_LAYOUT\",\n      \"severity\": \"P1\",\n      \"target\": \"U_AMP\",\n      \"evidence\": \"D 类功放 U_AMP（MAX98357A）位于 (37.50, 42.50)mm，由 VSYS 供电，但最近的 VSYS 退耦电容 C9（100nF）在 (45.50, 28.50)mm（距 16.1mm），大容量储能电容 C1/C2（47uF）在 (17.00, 5.00)/(17.00, 8.50)mm（距约 40mm）；同时敏感模拟/音频器件 U_MIC（(8.50, 42.00)mm）距最近 V_PERIPH 退耦电容 C7（(13.50, 26.50)mm）达 16.3mm，U3（BOTTOM，(20.50, 36.50)mm）距最近电容 C8（TOP，(17.50, 26.50)mm）达 10.4mm，且 ESP_3V3 网络无任何板级退耦电容。\",\n      \"recommendation\": \"在 U_AMP 的 VSYS/GND 引脚旁（<3mm）就近增加 10uF~47uF 陶瓷电容与 100nF 高频旁路电容以缩小 D 类功放高频开关电流环路；将 C7 移至 U_MIC 电源引脚旁（<3mm），将 C8 移至 U3.20 附近并就近打地孔，并在 ESP_3V3 上补充至少 1 颗 100nF~1uF 去耦电容。\"\n    },\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P2\",\n      \"target\": \"U_CHG\",\n      \"evidence\": \"充电模块 U_CHG（TP4057-500mA，CONN-TH_A2547WV-4P）的 U_CHG.3 与 U_CHG.4 均连接到 VBAT，全板网表中不存在 5V/VBUS 充电输入网络连接到 U_CHG（其余引脚 U_CHG.1/U_CHG.2 均在 GND 上）。若 U_CHG 并非自带独立 USB 口的模块，或引脚定义包含 5V 输入，将导致无法充电或电源短路。\",\n      \"recommendation\": \"核对 U_CHG 4P 接口的实际引脚定义（例如是否为 IN+/IN-/BAT+/BAT- 还是自带 USB-C 接口且双路输出并联），在原理图中明确标注各引脚功能及充电供电路径。\"\n    },\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P2\",\n      \"target\": \"PA_SD\",\n      \"evidence\": \"PA_SD 网络连接 U1.15、U_AMP.5（MAX98357A SD 引脚）与下拉电阻 R17（10k 至 GND）。MAX98357A 芯片 SD_MODE 关断阈值为 <0.16V，若所选 MAX98357A 模块内部自带 100kΩ~220kΩ 上拉至 VIN（VSYS 最高 5V），则上电/MCU 复位高阻态时经 R17（10k）分压可达 0.22V~0.45V，无法将功放可靠保持在关断状态，易产生开机爆音（POP 声）。\",\n      \"recommendation\": \"确认 U_AMP 模块内部 SD 引脚上拉阻值；若内部上拉 <= 220kΩ，建议将 R17 减小至 1kΩ~2.2kΩ（或移除模块板上拉）以确保 MCU 未初始化期间 V(PA_SD) 严格低于 0.16V。\"\n    }\n  ]\n}\n",
+  "sandbox_isolated": true
+}

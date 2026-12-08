@@ -1,0 +1,15 @@
+{
+  "vendor_id": "codex_sol",
+  "model": "gpt-6.2-sol",
+  "returned_model": "gpt-6.2-sol",
+  "status": "OK",
+  "parse_mode": "strict",
+  "verdict": "PASS",
+  "summary": "卷宗所列电源网络、使能偏置及输入输出电容连接未见异常。卷宗未提供走线尺寸、丝印与阻焊间距或实时库存，本结论不涵盖这些项目。",
+  "findings": [],
+  "hallucination_count": 0,
+  "latency_ms": 47219,
+  "error_message": "",
+  "raw_text": "{\n  \"schema_version\": \"review_finding_v1\",\n  \"verdict\": \"PASS\",\n  \"summary\": \"卷宗所列电源网络、使能偏置及输入输出电容连接未见异常。卷宗未提供走线尺寸、丝印与阻焊间距或实时库存，本结论不涵盖这些项目。\",\n  \"findings\": []\n}",
+  "sandbox_isolated": true
+}

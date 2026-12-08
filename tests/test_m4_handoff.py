@@ -36,14 +36,18 @@ def test_real_zerocarrier_handoff_matches_hardware_and_100pct_bom(tmp_path: Path
     assert gpio_map["ZC_PIN_VBAT_ADC"].c_pin_expr == "GPIO_NUM_49"
     assert gpio_map["ZC_PIN_PA_SD"].c_pin_expr == "GPIO_NUM_0"
 
-    # 校验 VBAT_ADC 自动追踪到 200k / 100k -> 3.0 倍分压比
+    # 校验 VBAT_ADC 自动追踪到 200k / 100k -> 3.0 倍分压比，且绝对阻值不缩水
     vbat_div = gpio_map["ZC_PIN_VBAT_ADC"].divider_info
     assert vbat_div is not None
     assert vbat_div["source_rail"] == "VBAT_SW"
     assert abs(float(vbat_div["scale"]) - 3.0) < 1e-4
+    assert "200kΩ" in vbat_div["r_top"]
+    assert "100kΩ" in vbat_div["r_bot"]
 
-    # 校验 C 头文件语法不变量
+    # 校验 C 头文件语法不变量与绝对阻值注释
     hdr = Path(res.header_path).read_text(encoding="utf-8")
+    assert "R5(200kΩ) / R6(100kΩ)" in hdr
+    assert "R17=10kΩ" in hdr
     assert res.project_tree_sha256 in hdr
     assert "#ifdef __cplusplus" in hdr
     assert hdr.count("#if") == hdr.count("#endif")

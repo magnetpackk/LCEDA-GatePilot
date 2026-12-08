@@ -1,0 +1,70 @@
+{
+  "schema_version": "review_finding_v1",
+  "verdict": "BLOCK",
+  "summary": "存在3项P0级DFM硬阻断缺陷（异网过孔侵入C1.2焊盘开窗、走线侵入RF禁止区、NPTH孔与BL_MID铜皮零净空），叠加R7料号TBD、多处板级位号错位压焊盘、封装与型号不匹配及电源/退耦设计风险，当前版本禁止投板。",
+  "findings": [
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P0",
+      "target": "C1",
+      "evidence": "G2_VIA_TO_MASK 阻断项实测：过孔 bug_g2_via（网络 BAD_VIA_NET）距 C1.2（GND）焊盘阻焊开窗仅 -0.011 mm（min_mm=-0.0108），异网过孔直接侵入焊盘开窗区；且网络 BAD_VIA_NET 未出现在原理图 Nets & Pin Connections 列表中，存在网表不同步或孤立残留过孔风险。",
+      "recommendation": "核查并删除多余孤立过孔 bug_g2_via，同步原理图与 PCB 网表；若该过孔确为有效连接，将其移离 C1.2 焊盘，确保异网过孔孔环与阻焊开窗间距 >= 0.20 mm 且阻焊桥完整，或采用树脂塞孔/盖油工艺。"
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "P0",
+      "target": "RF_INTRUDE_SIG",
+      "evidence": "G3_RF_KEEPOUT 阻断项实测：走线 bug_g3_rf_track（网络 RF_INTRUDE_SIG）在顶层 L1 侵入带 is_rf=True、prohibit=['TRACK', 'COPPER', 'FILL', 'PLANE'] 约束的 PROHIBIT 禁止区；且 RF_INTRUDE_SIG 未出现在原理图 Nets & Pin Connections 中，疑似残留/测试走线。",
+      "recommendation": "立即删除或重新绕行顶层 L1 上侵入 PROHIBIT 射频净空区的走线 bug_g3_rf_track，保证 U1（ESP32-S31-Zero）天线净空区所有铜层无走线、无铺铜，并重新执行 SCH/PCB 网表一致性校验。"
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P0",
+      "target": "BL_MID",
+      "evidence": "G4_NPTH_CLEARANCE 阻断项实测：NPTH 孔 bug_g4_npth（位于 (39.50, 5.05)mm，尺寸 2.00x2.00 mm）距 BL_MID 铜实体净空为 0.000 mm；结合器件坐标，连接 BL_MID 的 R7（R0805，中心位于 (38.50, 5.00)mm）距孔中心仅 1.00 mm（等于孔半径），钻孔会直接切穿 R7.2 焊盘及 BL_MID 走线导致背光回路开路。",
+      "recommendation": "确认 bug_g4_npth 是否为误放机械孔并予以删除；若确需保留该 2.00 mm NPTH 孔，需将其移至无器件/无铜区域，或整体平移 R7/R8 与 BL_MID 走线，保证 NPTH 孔边缘距所有铜皮与焊盘净空 >= 0.40 mm。"
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P1",
+      "target": "R7",
+      "evidence": "G5_BOM_LCSC 告警：R7（mfg=24R，fp=R0805，dnp=False）的 LCSC 料号为占位符 'TBD'，不符合立创编号格式 ^C\\d+$；而与其串联同规格的 R8（mfg=24R，fp=R0805）已绑定标准料号 C17576。",
+      "recommendation": "将 R7 的 LCSC 料号补全为与 R8 一致的 C17576（24R 0805），并重新导出 BOM 与 SMT 坐标文件复核。"
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P1",
+      "target": "BOARD",
+      "evidence": "G1_SILK_OVER_PAD 共检出 18 处丝印压焊盘阻焊开窗问题，包含 5 处板级丝印错误：U1.1 上存在异常文本 'ERR_SILK_PAD'，以及多处位号错位压在相邻器件焊盘上（'R3' 压 R4.1、'R6' 压 C5.1、'R7' 压 R8.1、'C1' 压 C1.2）；另有 13 处封装固有丝印重叠（U2.4/U2.5、R3.2、D1.1、C4.1、SW2.3、SW3.3、SW4.3）。",
+      "recommendation": "删除 U1.1 处异常丝印 'ERR_SILK_PAD'；将错位位号 'R3'、'R6'、'R7'、'C1' 调整至各自器件本体旁且距所有阻焊开窗 >= 0.15 mm，防止焊接污染及装配/调试认错位号；同步修复 U2、D1、C4、SW2、SW3、SW4 等封装库的丝印开窗退让。"
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P1",
+      "target": "J_LCD",
+      "evidence": "J_LCD 的型号描述为 'Liyu FPC-12P (13-k)'，但选用封装为 3.50 mm 间距 2x6P 直插端子 CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P（lcsc=C9900022282）；类似地，U_MIC（INMP441，lcsc=C9900022283）选用 3.50 mm 间距 2x3P 端子封装 CONN-TH_6P-P3.50_KEFA_KF2EDGSRMG-3.5-2X3P。此外 U1（mfg='ESP32-S31-Zero'，C9900078766）、U_AMP（C9900012194）、U_CHG（C9900216472）、SW2/SW3/SW4（C9900006581）均为 C99000 私有/非标库编号。",
+      "recommendation": "立即核对 J_LCD 与 U_MIC 实物接口尺寸及引脚间距，若实物为标准 FPC 或 2.54 mm 模块排针则必须更换对应封装；核实 U1 型号拼写（是否为 ESP32-S3-Zero），并将所有 C99000 编号器件替换为可采购的标准料号或在 BOM 中明确标注后焊/客供模块件。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "VSYS",
+      "evidence": "电池供电链路为 J_BAT(VBAT) -> Q1(AO3401) -> VBAT_SW -> D1(PMEG3050BEP,115) -> VSYS，VSYS 同时为 U1.18（ESP32 模块电源输入，经内部稳压输出 ESP_3V3）、U2.1（ME6211C30M5G-N，3.0V LDO 输出 V_PERIPH）及 U_AMP（MAX98357A）供电。单节锂电在 3.3–3.7 V 放电区间经 D1 肖特基压降后，VSYS 将降至约 2.9–3.4 V，在 Wi-Fi 发射与功放峰值电流叠加时，U1 内部 3.3V LDO 与 U2（3.0V LDO）存在压差不足导致欠压掉电风险。",
+      "recommendation": "核算电池放电截止电压及峰值电流下的 VSYS 压降裕量：若 D1 仅用于 USB 5V 与电池的电源防倒灌，建议改用低导通压降的 PMOS/理想二极管电源路径切换电路，并确认 U1.18 在最低电池电压下能维持 ESP_3V3 稳定输出。"
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "P2",
+      "target": "U_AMP",
+      "evidence": "U_AMP（MAX98357A D 类功放，电源引脚 U_AMP.7 接 VSYS）位于 (37.50, 42.50)mm，其最近的 VSYS 退耦电容 C9（100nF）在 (45.50, 28.50)mm（距约 16.1 mm），储能电容 C1/C2（47uF）在 (17.00, 5.00)/(17.00, 8.50)mm（距 > 39 mm）；同时 U_MIC（INMP441，(8.50, 42.00)mm）距最近 V_PERIPH 退耦电容 C7（(13.50, 26.50)mm）达 16.3 mm，U3（SN74LVC245ADWR，(20.50, 36.50)mm）距 C8（(17.50, 26.50)mm）亦达 10.4 mm。",
+      "recommendation": "在 U_AMP.7 电源引脚紧邻处（<= 3 mm）增加本地 100 nF 与 10–47 uF 退耦电容以抑制 D 类功放高 di/dt 开关纹波耦合至 VSYS；将 C7、C8 分别贴近 U_MIC.2 与 U3.20 电源引脚布局（<= 5 mm），缩短高频回流路径。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P2",
+      "target": "U_CHG",
+      "evidence": "U_CHG（TP4057-500mA，4 针封装 CONN-TH_A2547WV-4P）在网络表中仅有 U_CHG.3 与 U_CHG.4 同时接至 VBAT，其余两脚未连接至 VSYS 或任何独立 5V 充电输入网络（仅在 GND 或悬空）。若充电模块无独立板载 USB 供电口，则充电回路缺乏输入电源连接。",
+      "recommendation": "复核 U_CHG 4 针模块引脚定义：若为自带独立 USB 口的充电小板且刻意双针并联 VBAT/GND，应在原理图标注说明；若需由主板 USB 5V 供电，需将充电输入引脚独立连接至 5V 电源网络并核查引脚顺序，避免误短接。"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "vendor_id": "devin_gemini",
+  "model": "gemini-4-neon-high",
+  "returned_model": "gemini-4-neon-high",
+  "status": "OK",
+  "parse_mode": "strict",
+  "verdict": "CONDITIONAL_PASS",
+  "summary": "电源主拓扑（AO3401 高侧开关 + PMEG3050BEP 防反肖特基 + ME6211C30M5G-N 3.0V LDO）器件选型、引脚连接与 BOM LCSC 映射均无致命错误；但存在 ESP_3V3 单引脚悬空网络（独立上电时 U2 无法使能）、11 处丝印压焊盘及 U2/C4/R3 局部间距过紧、以及全板无铺铜/过孔等问题，建议整改或确认后再投板。",
+  "findings": [
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "ESP_3V3",
+      "evidence": "网表显示 ESP_3V3 仅连接单个引脚 R3.1，而 LDO_EN 连接 R3.2 (10k)、R4.1 (100k 至 GND) 与 U2.3 (ME6211C30M5G-N CE 脚)，板内无任何电源、MCU、接插件或测试点驱动 ESP_3V3。",
+      "recommendation": "确认该板是否为裁剪子电路；若需独立打样验证，请为 ESP_3V3 增加使能排针/测试点，或通过 0Ω 电阻/跳线将 R3.1 接至 VSYS，避免 R4 将 U2.3 永久下拉导致 V_PERIPH 无输出。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P2",
+      "target": "C4",
+      "evidence": "G1_SILK_OVER_PAD 报告 U2/C4/R3 区域存在 6 处封装丝印与阻焊开窗重叠（6faf49d06bb86f71 压到 U2.4、U2.5 及 R3.2，05ae467845413e8e 两处压到 C4.1）；坐标显示 C4 (C1206, 30.00, 8.20mm) 夹在 U2 (SOT-23-5, 31.50, 5.50mm, ΔY=2.70mm) 与 R3 (R0805, 31.50, 10.00mm, ΔY=1.80mm) 之间，布局过密。",
+      "recommendation": "拉开 C4 与 U2、R3 之间的布局间距（确保相邻焊盘间距 >=0.5mm 且丝印外框互不侵入），并修整对应封装库图元（6faf49d06bb86f71、05ae467845413e8e），使丝印距阻焊开窗保持 >=0.15mm。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P2",
+      "target": "BOARD",
+      "evidence": "G1_SILK_OVER_PAD 检出 4 处板级位号丝印压在相邻器件焊盘阻焊开窗上（min_mm=0.0）：位号 'C1' 压 C2.1、'D1' 压 Q1.3、'Q1' 压 R1.1、'R3' 压 R4.1。",
+      "recommendation": "在顶层丝印层重新摆放 C1、D1、Q1、R3 的位号文字，使其距所有焊盘阻焊开窗 >=0.15mm 且清晰指向对应本体，防止制板削丝印及贴片/调试误判。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P2",
+      "target": "D1",
+      "evidence": "G1_SILK_OVER_PAD 检出 D1 (PMEG3050BEP,115, SOD-128_L3.7-W2.5-LS4.7-RD) 封装固有丝印图元 f8bd15de61657764:e10 与 D1.1 阻焊开窗重叠。",
+      "recommendation": "修改 SOD-128_L3.7-W2.5-LS4.7-RD 封装库丝印，在保留清晰阴极极性标识的前提下将丝印外框退让至 D1.1 阻焊开窗外 >=0.15mm。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "GND",
+      "evidence": "卷宗统计显示 48.0mm x 75.0mm 双面板（TOP/BOTTOM 激活）中 Regions=0、Vias=0、Tracks=297，所有地线与电源轨（VBAT、VBAT_SW、VSYS、V_PERIPH）仅靠走线连接，无铺铜及散热过孔。",
+      "recommendation": "在顶层/底层添加完整 GND 铺铜并补充缝合过孔，同时适当加宽 VBAT/VSYS 路径并优化 Q1 (AO3401)、D1 (PMEG3050BEP,115) 和 U2 (ME6211C30M5G-N) 周边铜皮以降低回流阻抗并改善散热。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "INFO",
+      "target": "J_BAT",
+      "evidence": "J_BAT (LiPo BAT_2P, C36717) 采用无防呆的 2.54mm 直插排针封装 (HDR-TH_2P-P2.54-V-M) 接入锂电池，且输出网络 V_PERIPH (仅含 C4.1、U2.5) 无专用输出接口或测试点。",
+      "recommendation": "锂电池接口建议改用带防呆键位的连接器（如 JST-PH 2.0mm）或在丝印层醒目标注 +/- 极性；如需独立测试电源输出，建议为 VSYS 与 V_PERIPH 增加测试点或排针。",
+      "hallucinated": false
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "INFO",
+      "target": "R2",
+      "evidence": "R1 (mfg='100k')、R2 (mfg='0805W8F1003T5E') 与 R4 (mfg='100k') 对应同一 LCSC 料号 C149504 (R0805)，但 mfg/阻值字段命名风格不统一。",
+      "recommendation": "在原理图与 BOM 中统一 R1、R2、R4 的阻值与型号字段格式，便于审图与采购核对。",
+      "hallucinated": false
+    }
+  ],
+  "hallucination_count": 0,
+  "latency_ms": 153108,
+  "error_message": "",
+  "raw_text": "{\n  \"schema_version\": \"review_finding_v1\",\n  \"verdict\": \"CONDITIONAL_PASS\",\n  \"summary\": \"电源主拓扑（AO3401 高侧开关 + PMEG3050BEP 防反肖特基 + ME6211C30M5G-N 3.0V LDO）器件选型、引脚连接与 BOM LCSC 映射均无致命错误；但存在 ESP_3V3 单引脚悬空网络（独立上电时 U2 无法使能）、11 处丝印压焊盘及 U2/C4/R3 局部间距过紧、以及全板无铺铜/过孔等问题，建议整改或确认后再投板。\",\n  \"findings\": [\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P1\",\n      \"target\": \"ESP_3V3\",\n      \"evidence\": \"网表显示 ESP_3V3 仅连接单个引脚 R3.1，而 LDO_EN 连接 R3.2 (10k)、R4.1 (100k 至 GND) 与 U2.3 (ME6211C30M5G-N CE 脚)，板内无任何电源、MCU、接插件或测试点驱动 ESP_3V3。\",\n      \"recommendation\": \"确认该板是否为裁剪子电路；若需独立打样验证，请为 ESP_3V3 增加使能排针/测试点，或通过 0Ω 电阻/跳线将 R3.1 接至 VSYS，避免 R4 将 U2.3 永久下拉导致 V_PERIPH 无输出。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P2\",\n      \"target\": \"C4\",\n      \"evidence\": \"G1_SILK_OVER_PAD 报告 U2/C4/R3 区域存在 6 处封装丝印与阻焊开窗重叠（6faf49d06bb86f71 压到 U2.4、U2.5 及 R3.2，05ae467845413e8e 两处压到 C4.1）；坐标显示 C4 (C1206, 30.00, 8.20mm) 夹在 U2 (SOT-23-5, 31.50, 5.50mm, ΔY=2.70mm) 与 R3 (R0805, 31.50, 10.00mm, ΔY=1.80mm) 之间，布局过密。\",\n      \"recommendation\": \"拉开 C4 与 U2、R3 之间的布局间距（确保相邻焊盘间距 >=0.5mm 且丝印外框互不侵入），并修整对应封装库图元（6faf49d06bb86f71、05ae467845413e8e），使丝印距阻焊开窗保持 >=0.15mm。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P2\",\n      \"target\": \"BOARD\",\n      \"evidence\": \"G1_SILK_OVER_PAD 检出 4 处板级位号丝印压在相邻器件焊盘阻焊开窗上（min_mm=0.0）：位号 'C1' 压 C2.1、'D1' 压 Q1.3、'Q1' 压 R1.1、'R3' 压 R4.1。\",\n      \"recommendation\": \"在顶层丝印层重新摆放 C1、D1、Q1、R3 的位号文字，使其距所有焊盘阻焊开窗 >=0.15mm 且清晰指向对应本体，防止制板削丝印及贴片/调试误判。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P2\",\n      \"target\": \"D1\",\n      \"evidence\": \"G1_SILK_OVER_PAD 检出 D1 (PMEG3050BEP,115, SOD-128_L3.7-W2.5-LS4.7-RD) 封装固有丝印图元 f8bd15de61657764:e10 与 D1.1 阻焊开窗重叠。\",\n      \"recommendation\": \"修改 SOD-128_L3.7-W2.5-LS4.7-RD 封装库丝印，在保留清晰阴极极性标识的前提下将丝印外框退让至 D1.1 阻焊开窗外 >=0.15mm。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P2\",\n      \"target\": \"GND\",\n      \"evidence\": \"卷宗统计显示 48.0mm x 75.0mm 双面板（TOP/BOTTOM 激活）中 Regions=0、Vias=0、Tracks=297，所有地线与电源轨（VBAT、VBAT_SW、VSYS、V_PERIPH）仅靠走线连接，无铺铜及散热过孔。\",\n      \"recommendation\": \"在顶层/底层添加完整 GND 铺铜并补充缝合过孔，同时适当加宽 VBAT/VSYS 路径并优化 Q1 (AO3401)、D1 (PMEG3050BEP,115) 和 U2 (ME6211C30M5G-N) 周边铜皮以降低回流阻抗并改善散热。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"INFO\",\n      \"target\": \"J_BAT\",\n      \"evidence\": \"J_BAT (LiPo BAT_2P, C36717) 采用无防呆的 2.54mm 直插排针封装 (HDR-TH_2P-P2.54-V-M) 接入锂电池，且输出网络 V_PERIPH (仅含 C4.1、U2.5) 无专用输出接口或测试点。\",\n      \"recommendation\": \"锂电池接口建议改用带防呆键位的连接器（如 JST-PH 2.0mm）或在丝印层醒目标注 +/- 极性；如需独立测试电源输出，建议为 VSYS 与 V_PERIPH 增加测试点或排针。\"\n    },\n    {\n      \"category\": \"BOM_SUPPLY\",\n      \"severity\": \"INFO\",\n      \"target\": \"R2\",\n      \"evidence\": \"R1 (mfg='100k')、R2 (mfg='0805W8F1003T5E') 与 R4 (mfg='100k') 对应同一 LCSC 料号 C149504 (R0805)，但 mfg/阻值字段命名风格不统一。\",\n      \"recommendation\": \"在原理图与 BOM 中统一 R1、R2、R4 的阻值与型号字段格式，便于审图与采购核对。\"\n    }\n  ]\n}\n",
+  "sandbox_isolated": true
+}

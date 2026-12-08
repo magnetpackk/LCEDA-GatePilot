@@ -1,0 +1,70 @@
+{
+  "schema_version": "review_finding_v1",
+  "verdict": "BLOCK",
+  "summary": "R7 邻近非金属化孔且装配料号未定；充电输入、主电源工作范围和上电时序尚未闭环。暂缓投板，先复核制造文件和完整网表。",
+  "findings": [
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P1",
+      "target": "R7",
+      "evidence": "R7 为贴装的 R0805，中心位于 (38.50, 5.00) mm，旋转 0°；2.00 × 2.00 mm 的非金属化孔中心位于 (39.50, 5.05) mm。两中心沿 X 仅相差 1.00 mm，等于孔的标称半宽；卷宗无焊盘边界，不能确认实际交叠量。",
+      "recommendation": "在 Gerber 与钻孔文件叠图中测量孔边至 R7 焊盘、阻焊开窗和器件本体的净距；如不满足板厂及装配公差，移动孔或 R7，并重跑 DFM。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "U_CHG",
+      "evidence": "U_CHG 标为 TP4057-500mA，已列网表仅明确 U_CHG.3 和 U_CHG.4 同接 VBAT，未显示独立充电输入网络；GND 成员清单又被截断，不能据此判定其余引脚悬空。",
+      "recommendation": "取得所选充电模块的实际针脚定义，逐针核对完整原理图与 PCB 网表，确认输入电源和地的接入路径，以及第 3、4 脚是否都应接 VBAT；修正不一致后再验证充电功能。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "VSYS",
+      "evidence": "VSYS 通过 D1 与 VBAT_SW 相连，并同时接 U1.18、U2.1、U_AMP.4 和 U_AMP.7。卷宗未给出 D1 焊盘极性、U1.18 的允许输入范围、U_AMP.7 的功能或负载阶跃下的电压余量。",
+      "recommendation": "先核对 D1、U1 和 U_AMP 的实际针脚定义，再按电池满电和最低工作电压分别核算 D1 压降与 U2 稳压余量；在 MCU 无线发射和功放峰值负载时测量 VSYS 与 V_PERIPH，若越限或掉压则修改供电路径。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "LDO_EN",
+      "evidence": "U2.3 接 LDO_EN，经标称 10 kΩ 的 R3 接 ESP_3V3；ESP_3V3 的清单中唯一列出的模块引脚是 U1.16，R4.2 的归属未在可见清单中明确。该连接使外设稳压器的启动取决于 ESP_3V3 的上电状态。",
+      "recommendation": "确认 U1.16 是可供电的输出，并核对 R4.2 和 U2 使能阈值；实测冷启动及关机时 ESP_3V3、LDO_EN、V_PERIPH 的先后顺序，确认 MCU 先上电时不会经信号线反向给未上电外设供电。"
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P1",
+      "target": "R7",
+      "evidence": "R7 标称 24 Ω、封装 R0805、DNP=False，但 LCSC 料号为 TBD；R8 同为 24 Ω、R0805，已填 C17576。",
+      "recommendation": "补齐 R7 的可采购料号；若拟复用 R8 的 C17576，先核对阻值、容差、额定功率和背光最坏工况下的耗散，再同步更新 BOM。"
+    },
+    {
+      "category": "PIN_STRAPPING",
+      "severity": "P2",
+      "target": "U1",
+      "evidence": "LCD_CS 和 LCD_RST 分别经 R12、R13 上拉至 ESP_3V3，LCD_SCLK 经 R14 下拉至 GND；它们分别接 U1.4、U1.2、U1.7。卷宗只有模块针脚号，未提供底层 GPIO 映射或复位采样要求。",
+      "recommendation": "按实际模块版本将针脚号映射到 GPIO，逐项核对外部拉阻、外设和按键是否改变启动绑带电平；对涉及的引脚验证冷启动、复位及按键按住上电。"
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "P2",
+      "target": "U_MIC",
+      "evidence": "U_MIC 标为 INMP441，位于 (8.50, 42.00) mm；3.00 × 3.00 mm 的非金属化孔与其放置中心重合。卷宗未提供实际声孔位置或连接器焊盘坐标。",
+      "recommendation": "用模块机械图和 PCB 钻孔叠图确认该孔的用途；如为拾音孔，核对声孔对位、无遮挡及与焊盘的净距，并在装壳后验证拾音。"
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "P2",
+      "target": "U1",
+      "evidence": "U1 位于 (36.25, 63.00) mm，旋转 90°；卷宗记录两条 is_rf=True 的禁布区，禁止走线、铜、填充和电源平面，但未提供区域轮廓或模块天线位置。",
+      "recommendation": "按实际模块天线图在顶、底铜层及装配图叠查禁布区，确认覆盖要求范围，并核对电池、外壳金属件和线束不会侵入天线净空。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "VBAT_ADC",
+      "evidence": "VBAT_ADC 由 R5（200 kΩ）从 VBAT_SW 取样，接 U1.5，并有 C5（100 nF）对地。若 R6（100 kΩ）下端接 GND，标称分压比为 1/3，等效源阻抗约 66.7 kΩ，RC 时间常数约 6.7 ms；R6.2 的归属未在可见清单中明确。",
+      "recommendation": "在完整网表中确认 R6.2 接地，并核对 U1.5 的 ADC 量程及采样条件；验证上电后的首笔读数和满量程误差，必要时延长采样前等待或在满足待机电流预算的前提下降低分压阻值。"
+    }
+  ]
+}

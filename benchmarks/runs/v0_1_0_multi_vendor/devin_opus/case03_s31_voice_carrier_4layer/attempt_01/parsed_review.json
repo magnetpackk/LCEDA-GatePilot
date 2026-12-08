@@ -1,0 +1,144 @@
+{
+  "vendor_id": "devin_opus",
+  "model": "claude-opus-5-5-high",
+  "returned_model": "claude-opus-5-5-high",
+  "status": "OK",
+  "parse_mode": "strict",
+  "verdict": "BLOCK",
+  "summary": "网表的大部分连接是自洽的。U3 的 A1~A7 到 B1~B7 映射正确，Q1/R1 软开关、Q2 背光低边开关、U2 使能分压和各按键上拉都没有发现接错。但 J_LCD 的物料描述写的是 FPC-12P，封装却是 3.5mm 间距的通孔端子，两者对不上；按现有数据无法正确装配，所以判 BLOCK。另有几项 P1 风险：U_MIC 的封装和模块对不上；电池经 D1 肖特基给 VSYS 供电，压降余量偏小；U_CHG 没有可见的充电输入网络；底层通孔 J_LCD 和顶层贴片器件可能发生机械冲突。DFM 门禁只报了丝印压焊盘类警告，属于 P2 整改项。",
+  "findings": [
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P0",
+      "target": "J_LCD",
+      "evidence": "J_LCD 的 mfg 是 `Liyu FPC-12P (13-k)`，fp 却是 `CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P`，也就是 3.5mm 间距的 2x6 通孔可插拔端子；lcsc=`C9900022282` 是非标准占位编码。FPC 排线不可能插在 3.5mm 间距的通孔焊盘上，物料和封装至少有一个是错的。",
+      "recommendation": "确认屏幕实际怎么接：FPC 直插的话，换成对应间距（常见 0.5mm/0.3mm）的 FPC 座封装，并按屏的 datasheet 核对 12 个脚的定义（GND/RST/SDA/SCL/CS/DC/VCC/LEDA/LEDK）；走排针转接板的话，换成相应的 2.54mm 排针封装，并更正 BOM。修正后重新出 Gerber 和坐标文件。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P1",
+      "target": "U_MIC",
+      "evidence": "U_MIC 的 mfg 是 `INMP441`（常见模块是 2.54mm 间距的 6 针），fp 却是 `CONN-TH_6P-P3.50_KEFA_KF2EDGSRMG-3.5-2X3P`（3.5mm 间距 2x3 端子）；NPTH 声孔 `a6129e7565cbaf8d` 在 (8.50,42.00)mm，直径 3.00mm，正好落在 U_MIC 中心 (8.50,42.00)。",
+      "recommendation": "按 INMP441 模块的实际引脚间距和排列重做封装，确认 U_MIC.1~6 与模块的 SD/VDD/GND/L-R/SCK/WS 一一对应，并核对声孔和模块上麦克风收音孔的对位。端子类封装的本体会挡住声孔，不能用。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "VSYS",
+      "evidence": "电池通路：VBAT → Q1(AO3401) → VBAT_SW → D1(PMEG3050BEP，肖特基) → VSYS。VSYS 同时接 U1.18（模组高压输入脚）、U2.1、U_AMP.4/.7、R7.1。按 VBAT=3.7V、D1 压降约 0.3~0.4V 估算，VSYS 约 3.3V；VBAT 降到 3.5V 时 VSYS 只有约 3.1V。这时 U1 模组内部 LDO 进入压差区，输出不到 3.3V；U2 输出 3.0V 的余量也只剩 0.1~0.35V。",
+      "recommendation": "D1 改成 PMOS 理想二极管，或用带反向阻断的负载开关/理想二极管 IC，把压降降到几十 mV；也可以在 VSYS 上加升降压（buck-boost）到 3.3V，再直接供给模组的 3V3 域（需先确认模组是否允许外部 3V3 直供）。要样机实测 WiFi 发射峰值加功放同时工作时 ESP_3V3 的最低电压，以及会不会触发 brown-out。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "U_CHG",
+      "evidence": "U_CHG（TP4057-500mA 模块，fp=`CONN-TH_A2547WV-4P`）在网表里只有 U_CHG.3 和 U_CHG.4 这两脚可见，而且都接在 VBAT 上；整块板没有任何 5V/USB 输入网络接到 U_CHG，VSYS 也不接 U_CHG。",
+      "recommendation": "第一，确认模块自带 USB 充电口，否则电池无法充电，要把 USB 5V（模组 VBUS）引到充电输入脚。第二，确认 U_CHG.3 和 U_CHG.4 是同电位的 B+/OUT+。如果其中一脚是 B-/OUT-，现在的接法会直接短路电池，必须改正。第三，建议给 U_CHG 的 4 个脚在原理图上明确标注引脚名。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P1",
+      "target": "J_LCD",
+      "evidence": "J_LCD 放在 BOTTOM 层 (25.00,13.10)mm，是 12 脚 3.5mm 间距的通孔件，本体尺寸约 20mm×7mm。顶层同一区域有 Q1 (24.50,9.50)、R1 (24.50,13.50)、R2 (24.50,16.00)、C4 (30.00,8.20)、R3 (31.50,10.00)、R4 (31.50,13.00)、C6 (31.50,15.80) 等贴片件。",
+      "recommendation": "在 3D 视图和 DRC 里检查通孔焊盘与顶层 0805/SOT-23 焊盘的间距，以及通孔引脚在顶层伸出的长度和焊点。底层通孔件需要额外的手焊或选择性波峰焊，建议封装修正后再评估：能否把连接器移到顶层，或者把这片区域的贴片件挪开。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "LCD_BL_A",
+      "evidence": "背光通路：VSYS → R7(24R) → BL_MID → R8(24R) → LCD_BL_A(J_LCD.10)，LED 阴极经 Q2 接 GND，总限流电阻 48Ω。按 LED Vf≈3.0V 估算：USB 供电时 VSYS≈5V，电流约 42mA；电池供电时 VSYS≈3.3V，电流只有约 6~7mA。",
+      "recommendation": "背光亮度会随供电方式变化约 6 倍。建议改用恒流驱动，或者从稳定的 3.3V 轨供电再重新算限流电阻；也可以用 PWM 按 VBAT_ADC 做软件补偿。要按屏的 datasheet 核对 LED 最大电流，确认 USB 供电时的 42mA 不超规格。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "U_AMP",
+      "evidence": "U_AMP（MAX98357A）的 U_AMP.4/.7 接 VSYS，在 (37.50,42.50)mm。VSYS 上的大容量电容 C1/C2（47uF）在 (17.00,5.00)/(17.00,8.50)mm，相距约 40mm；最近的 VSYS 去耦是 C9 (45.50,28.50)mm，只有 100nF。Class-D 功放峰值电流可达数百 mA 到 1A 以上。",
+      "recommendation": "在 U_AMP.7 旁边加 ≥47~100uF 的大容量电容和 100nF 去耦，VSYS 走线加宽或者铺铜。U1.18 附近也建议补 10uF 以上，减小功放瞬态对模组供电的影响。",
+      "hallucinated": false
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P2",
+      "target": "U3",
+      "evidence": "U3 是 SN74LVC245ADWR，放在 BOTTOM 层 (20.50,36.50)mm，U3.1(DIR) 和 U3.20(VCC) 接 V_PERIPH。V_PERIPH 的 100nF（C7、C8）在顶层 (13.50,26.50)/(17.50,26.50)mm，离 U3 较远。网表里看不到 U3.9 (A8)、U3.19 (OE#)、U3.10 (GND) 的连接，可能在 GND 截断列表里。",
+      "recommendation": "在底层紧挨 U3.20 放一颗 100nF。确认 U3.19 (OE#) 接 GND、U3.9 (A8) 未用输入接 GND 或 V_PERIPH，不能悬空。另外整板只有 U3 一颗贴片件在底层，建议移到顶层，省掉双面贴片的工艺成本。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P2",
+      "target": "C2",
+      "evidence": "G1_SILK_OVER_PAD 报出 4 处位号压焊盘：C1 位号压 C2.1，R3 位号压 R4.1，R6 位号压 C5.1，R7 位号压 R8.1。",
+      "recommendation": "移开 C1、R3、R6、R7 的位号丝印，保证与相邻焊盘的阻焊开窗留出 ≥0.15mm 间距。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P2",
+      "target": "D1",
+      "evidence": "G1 报出封装库自带丝印压焊盘：U2.4/U2.5、R3.2、D1.1、C4.1、SW2.3、SW3.3、SW4.3，都标注为“封装内固有图元，建议修库”。",
+      "recommendation": "修正 SOT-23-5、R0805、C1206、SOD-128、SW-SMD_MSK-03B 封装库的丝印外框，让它避开阻焊开窗。重点确认 D1 的阴极极性标识被板厂裁切后仍然清晰可见。",
+      "hallucinated": false
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P2",
+      "target": "U1",
+      "evidence": "U1 (C9900078766)、U_AMP (C9900012194)、U_CHG (C9900216472)、U_MIC (C9900022283)、J_LCD (C9900022282)、SW2/SW3/SW4 (C9900006581) 用的都是 C99xxxxxxx 占位类 LCSC 编码。SW2~SW4 的 mfg 字段写成了网络名 KEY_TALK/KEY_PWR/KEY_AUX，不是料号。G5_BOM_LCSC 门禁虽然判 PASS，但这些编码没法直接下单 SMT。",
+      "recommendation": "给这些器件补上真实的制造商料号和可采购的 LCSC 编码。属于手焊模块的，在 BOM 里标注为“客供/手焊”，并从 SMT 坐标文件里剔除。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "J_BAT",
+      "evidence": "J_BAT 用 `HDR-TH_2P-P2.54-V-M` 普通 2.54mm 排针，J_BAT.1 接 VBAT、J_BAT.2 接 GND，没有防反接器件。U_CHG.3/.4 直接接在 VBAT 上。",
+      "recommendation": "换成有防呆的 JST-PH 2.0 连接器，或者加防反接（PMOS 防反或保险丝加 TVS），避免电池插反损坏 U_CHG 和 ADC 前端。还要确认电池或 U_CHG 模块带过放、过流保护（DW01 类）。",
+      "hallucinated": false
+    },
+    {
+      "category": "PIN_STRAPPING",
+      "severity": "INFO",
+      "target": "U1",
+      "evidence": "U1 的模组引脚上挂了很多上下拉电阻。100k 下拉：R14 (LCD_SCLK)、R15 (LCD_MOSI)、R16 (LCD_DC)、R18 (I2S_BCLK)、R19 (I2S_WS)、R20 (I2S_DIN)、R21 (I2S_DOUT)、R22 (LCD_BL_PWM)。上拉到 ESP_3V3：R9/R10/R11（按键）、R12 (LCD_CS)、R13 (LCD_RST)。Dossier 里没有给出 U1 引脚到 GPIO 的映射。",
+      "recommendation": "对照 ESP32-S31-Zero 的引脚图，核对 U1.1~U1.15 是否占用了 strapping 脚（启动模式、JTAG 选择、VDD_SPI 电压等），确认上下拉方向与默认启动电平一致。按键上拉如果落在 BOOT 脚，要评估上电时误按的影响。U1.5 (VBAT_ADC) 必须落在 ADC1 通道上，WiFi 工作时才能采样。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "INFO",
+      "target": "LDO_EN",
+      "evidence": "LDO_EN 由 R3(10k) 从 ESP_3V3 和 R4(100k) 到 GND 分压得到，约 3.0V，接 U2.3。V_PERIPH 跟随 ESP_3V3 常开，没有 GPIO 控制。",
+      "recommendation": "如果需要在深睡眠时关掉屏和麦克风降低功耗，把 LDO_EN 改接到一个非 strapping 的 GPIO，保留 R4 下拉；不需要的话，保持现状即可。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "INFO",
+      "target": "VBAT_ADC",
+      "evidence": "分压器 R5(200k)/R6(100k) 取自 VBAT_SW，也就是 Q1 之后，分压比 1/3，4.2V 对应约 1.4V。SW1 断开时 VBAT_SW 经 R2(100k) 泄放到 GND，USB 供电下读不到电池电压。另外 TP4057 没有路径管理，SW1 闭合时系统负载与充电共用电池，可能影响充电截止判断。",
+      "recommendation": "如果需要关机状态下也能显示充电电量，把分压器改到 Q1 之前的 VBAT，并加 MOSFET 隔离，避免常态漏电。评估是否改用带电源路径管理的充电方案。",
+      "hallucinated": false
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "INFO",
+      "target": "U_MIC",
+      "evidence": "U_MIC (8.50,42.00)mm 和 U_AMP (37.50,42.50)mm 在同一水平带上，相距约 29mm。两者共用 I2S_BCLK 和 I2S_WS：U_AMP 直连，U_MIC 经 U3 缓冲。U_AMP.5 (PA_SD) 由 R17(10k) 下拉、GPIO 驱动高电平后进入左声道模式；U_AMP.4 (GAIN) 接 VSYS，对应 6dB 档。U_MIC 的 L/R 脚连接在 Dossier 中不可见。",
+      "recommendation": "确认 U_MIC 的 L/R 脚已接到确定电平，并与固件读取的声道一致；确认 6dB 增益符合设计意图。对讲类产品建议在结构上隔离扬声器与麦克风声腔，或在固件中做 AEC 和半双工处理。",
+      "hallucinated": false
+    }
+  ],
+  "hallucination_count": 0,
+  "latency_ms": 199311,
+  "error_message": "",
+  "raw_text": "{\n  \"schema_version\": \"review_finding_v1\",\n  \"verdict\": \"BLOCK\",\n  \"summary\": \"网表的大部分连接是自洽的。U3 的 A1~A7 到 B1~B7 映射正确，Q1/R1 软开关、Q2 背光低边开关、U2 使能分压和各按键上拉都没有发现接错。但 J_LCD 的物料描述写的是 FPC-12P，封装却是 3.5mm 间距的通孔端子，两者对不上；按现有数据无法正确装配，所以判 BLOCK。另有几项 P1 风险：U_MIC 的封装和模块对不上；电池经 D1 肖特基给 VSYS 供电，压降余量偏小；U_CHG 没有可见的充电输入网络；底层通孔 J_LCD 和顶层贴片器件可能发生机械冲突。DFM 门禁只报了丝印压焊盘类警告，属于 P2 整改项。\",\n  \"findings\": [\n    {\n      \"category\": \"BOM_SUPPLY\",\n      \"severity\": \"P0\",\n      \"target\": \"J_LCD\",\n      \"evidence\": \"J_LCD 的 mfg 是 `Liyu FPC-12P (13-k)`，fp 却是 `CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P`，也就是 3.5mm 间距的 2x6 通孔可插拔端子；lcsc=`C9900022282` 是非标准占位编码。FPC 排线不可能插在 3.5mm 间距的通孔焊盘上，物料和封装至少有一个是错的。\",\n      \"recommendation\": \"确认屏幕实际怎么接：FPC 直插的话，换成对应间距（常见 0.5mm/0.3mm）的 FPC 座封装，并按屏的 datasheet 核对 12 个脚的定义（GND/RST/SDA/SCL/CS/DC/VCC/LEDA/LEDK）；走排针转接板的话，换成相应的 2.54mm 排针封装，并更正 BOM。修正后重新出 Gerber 和坐标文件。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P1\",\n      \"target\": \"U_MIC\",\n      \"evidence\": \"U_MIC 的 mfg 是 `INMP441`（常见模块是 2.54mm 间距的 6 针），fp 却是 `CONN-TH_6P-P3.50_KEFA_KF2EDGSRMG-3.5-2X3P`（3.5mm 间距 2x3 端子）；NPTH 声孔 `a6129e7565cbaf8d` 在 (8.50,42.00)mm，直径 3.00mm，正好落在 U_MIC 中心 (8.50,42.00)。\",\n      \"recommendation\": \"按 INMP441 模块的实际引脚间距和排列重做封装，确认 U_MIC.1~6 与模块的 SD/VDD/GND/L-R/SCK/WS 一一对应，并核对声孔和模块上麦克风收音孔的对位。端子类封装的本体会挡住声孔，不能用。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P1\",\n      \"target\": \"VSYS\",\n      \"evidence\": \"电池通路：VBAT → Q1(AO3401) → VBAT_SW → D1(PMEG3050BEP，肖特基) → VSYS。VSYS 同时接 U1.18（模组高压输入脚）、U2.1、U_AMP.4/.7、R7.1。按 VBAT=3.7V、D1 压降约 0.3~0.4V 估算，VSYS 约 3.3V；VBAT 降到 3.5V 时 VSYS 只有约 3.1V。这时 U1 模组内部 LDO 进入压差区，输出不到 3.3V；U2 输出 3.0V 的余量也只剩 0.1~0.35V。\",\n      \"recommendation\": \"D1 改成 PMOS 理想二极管，或用带反向阻断的负载开关/理想二极管 IC，把压降降到几十 mV；也可以在 VSYS 上加升降压（buck-boost）到 3.3V，再直接供给模组的 3V3 域（需先确认模组是否允许外部 3V3 直供）。要样机实测 WiFi 发射峰值加功放同时工作时 ESP_3V3 的最低电压，以及会不会触发 brown-out。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P1\",\n      \"target\": \"U_CHG\",\n      \"evidence\": \"U_CHG（TP4057-500mA 模块，fp=`CONN-TH_A2547WV-4P`）在网表里只有 U_CHG.3 和 U_CHG.4 这两脚可见，而且都接在 VBAT 上；整块板没有任何 5V/USB 输入网络接到 U_CHG，VSYS 也不接 U_CHG。\",\n      \"recommendation\": \"第一，确认模块自带 USB 充电口，否则电池无法充电，要把 USB 5V（模组 VBUS）引到充电输入脚。第二，确认 U_CHG.3 和 U_CHG.4 是同电位的 B+/OUT+。如果其中一脚是 B-/OUT-，现在的接法会直接短路电池，必须改正。第三，建议给 U_CHG 的 4 个脚在原理图上明确标注引脚名。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P1\",\n      \"target\": \"J_LCD\",\n      \"evidence\": \"J_LCD 放在 BOTTOM 层 (25.00,13.10)mm，是 12 脚 3.5mm 间距的通孔件，本体尺寸约 20mm×7mm。顶层同一区域有 Q1 (24.50,9.50)、R1 (24.50,13.50)、R2 (24.50,16.00)、C4 (30.00,8.20)、R3 (31.50,10.00)、R4 (31.50,13.00)、C6 (31.50,15.80) 等贴片件。\",\n      \"recommendation\": \"在 3D 视图和 DRC 里检查通孔焊盘与顶层 0805/SOT-23 焊盘的间距，以及通孔引脚在顶层伸出的长度和焊点。底层通孔件需要额外的手焊或选择性波峰焊，建议封装修正后再评估：能否把连接器移到顶层，或者把这片区域的贴片件挪开。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P2\",\n      \"target\": \"LCD_BL_A\",\n      \"evidence\": \"背光通路：VSYS → R7(24R) → BL_MID → R8(24R) → LCD_BL_A(J_LCD.10)，LED 阴极经 Q2 接 GND，总限流电阻 48Ω。按 LED Vf≈3.0V 估算：USB 供电时 VSYS≈5V，电流约 42mA；电池供电时 VSYS≈3.3V，电流只有约 6~7mA。\",\n      \"recommendation\": \"背光亮度会随供电方式变化约 6 倍。建议改用恒流驱动，或者从稳定的 3.3V 轨供电再重新算限流电阻；也可以用 PWM 按 VBAT_ADC 做软件补偿。要按屏的 datasheet 核对 LED 最大电流，确认 USB 供电时的 42mA 不超规格。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P2\",\n      \"target\": \"U_AMP\",\n      \"evidence\": \"U_AMP（MAX98357A）的 U_AMP.4/.7 接 VSYS，在 (37.50,42.50)mm。VSYS 上的大容量电容 C1/C2（47uF）在 (17.00,5.00)/(17.00,8.50)mm，相距约 40mm；最近的 VSYS 去耦是 C9 (45.50,28.50)mm，只有 100nF。Class-D 功放峰值电流可达数百 mA 到 1A 以上。\",\n      \"recommendation\": \"在 U_AMP.7 旁边加 ≥47~100uF 的大容量电容和 100nF 去耦，VSYS 走线加宽或者铺铜。U1.18 附近也建议补 10uF 以上，减小功放瞬态对模组供电的影响。\"\n    },\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P2\",\n      \"target\": \"U3\",\n      \"evidence\": \"U3 是 SN74LVC245ADWR，放在 BOTTOM 层 (20.50,36.50)mm，U3.1(DIR) 和 U3.20(VCC) 接 V_PERIPH。V_PERIPH 的 100nF（C7、C8）在顶层 (13.50,26.50)/(17.50,26.50)mm，离 U3 较远。网表里看不到 U3.9 (A8)、U3.19 (OE#)、U3.10 (GND) 的连接，可能在 GND 截断列表里。\",\n      \"recommendation\": \"在底层紧挨 U3.20 放一颗 100nF。确认 U3.19 (OE#) 接 GND、U3.9 (A8) 未用输入接 GND 或 V_PERIPH，不能悬空。另外整板只有 U3 一颗贴片件在底层，建议移到顶层，省掉双面贴片的工艺成本。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P2\",\n      \"target\": \"C2\",\n      \"evidence\": \"G1_SILK_OVER_PAD 报出 4 处位号压焊盘：C1 位号压 C2.1，R3 位号压 R4.1，R6 位号压 C5.1，R7 位号压 R8.1。\",\n      \"recommendation\": \"移开 C1、R3、R6、R7 的位号丝印，保证与相邻焊盘的阻焊开窗留出 ≥0.15mm 间距。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P2\",\n      \"target\": \"D1\",\n      \"evidence\": \"G1 报出封装库自带丝印压焊盘：U2.4/U2.5、R3.2、D1.1、C4.1、SW2.3、SW3.3、SW4.3，都标注为“封装内固有图元，建议修库”。\",\n      \"recommendation\": \"修正 SOT-23-5、R0805、C1206、SOD-128、SW-SMD_MSK-03B 封装库的丝印外框，让它避开阻焊开窗。重点确认 D1 的阴极极性标识被板厂裁切后仍然清晰可见。\"\n    },\n    {\n      \"category\": \"BOM_SUPPLY\",\n      \"severity\": \"P2\",\n      \"target\": \"U1\",\n      \"evidence\": \"U1 (C9900078766)、U_AMP (C9900012194)、U_CHG (C9900216472)、U_MIC (C9900022283)、J_LCD (C9900022282)、SW2/SW3/SW4 (C9900006581) 用的都是 C99xxxxxxx 占位类 LCSC 编码。SW2~SW4 的 mfg 字段写成了网络名 KEY_TALK/KEY_PWR/KEY_AUX，不是料号。G5_BOM_LCSC 门禁虽然判 PASS，但这些编码没法直接下单 SMT。\",\n      \"recommendation\": \"给这些器件补上真实的制造商料号和可采购的 LCSC 编码。属于手焊模块的，在 BOM 里标注为“客供/手焊”，并从 SMT 坐标文件里剔除。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P2\",\n      \"target\": \"J_BAT\",\n      \"evidence\": \"J_BAT 用 `HDR-TH_2P-P2.54-V-M` 普通 2.54mm 排针，J_BAT.1 接 VBAT、J_BAT.2 接 GND，没有防反接器件。U_CHG.3/.4 直接接在 VBAT 上。\",\n      \"recommendation\": \"换成有防呆的 JST-PH 2.0 连接器，或者加防反接（PMOS 防反或保险丝加 TVS），避免电池插反损坏 U_CHG 和 ADC 前端。还要确认电池或 U_CHG 模块带过放、过流保护（DW01 类）。\"\n    },\n    {\n      \"category\": \"PIN_STRAPPING\",\n      \"severity\": \"INFO\",\n      \"target\": \"U1\",\n      \"evidence\": \"U1 的模组引脚上挂了很多上下拉电阻。100k 下拉：R14 (LCD_SCLK)、R15 (LCD_MOSI)、R16 (LCD_DC)、R18 (I2S_BCLK)、R19 (I2S_WS)、R20 (I2S_DIN)、R21 (I2S_DOUT)、R22 (LCD_BL_PWM)。上拉到 ESP_3V3：R9/R10/R11（按键）、R12 (LCD_CS)、R13 (LCD_RST)。Dossier 里没有给出 U1 引脚到 GPIO 的映射。\",\n      \"recommendation\": \"对照 ESP32-S31-Zero 的引脚图，核对 U1.1~U1.15 是否占用了 strapping 脚（启动模式、JTAG 选择、VDD_SPI 电压等），确认上下拉方向与默认启动电平一致。按键上拉如果落在 BOOT 脚，要评估上电时误按的影响。U1.5 (VBAT_ADC) 必须落在 ADC1 通道上，WiFi 工作时才能采样。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"INFO\",\n      \"target\": \"LDO_EN\",\n      \"evidence\": \"LDO_EN 由 R3(10k) 从 ESP_3V3 和 R4(100k) 到 GND 分压得到，约 3.0V，接 U2.3。V_PERIPH 跟随 ESP_3V3 常开，没有 GPIO 控制。\",\n      \"recommendation\": \"如果需要在深睡眠时关掉屏和麦克风降低功耗，把 LDO_EN 改接到一个非 strapping 的 GPIO，保留 R4 下拉；不需要的话，保持现状即可。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"INFO\",\n      \"target\": \"VBAT_ADC\",\n      \"evidence\": \"分压器 R5(200k)/R6(100k) 取自 VBAT_SW，也就是 Q1 之后，分压比 1/3，4.2V 对应约 1.4V。SW1 断开时 VBAT_SW 经 R2(100k) 泄放到 GND，USB 供电下读不到电池电压。另外 TP4057 没有路径管理，SW1 闭合时系统负载与充电共用电池，可能影响充电截止判断。\",\n      \"recommendation\": \"如果需要关机状态下也能显示充电电量，把分压器改到 Q1 之前的 VBAT，并加 MOSFET 隔离，避免常态漏电。评估是否改用带电源路径管理的充电方案。\"\n    },\n    {\n      \"category\": \"AUDIO_RF_LAYOUT\",\n      \"severity\": \"INFO\",\n      \"target\": \"U_MIC\",\n      \"evidence\": \"U_MIC (8.50,42.00)mm 和 U_AMP (37.50,42.50)mm 在同一水平带上，相距约 29mm。两者共用 I2S_BCLK 和 I2S_WS：U_AMP 直连，U_MIC 经 U3 缓冲。U_AMP.5 (PA_SD) 由 R17(10k) 下拉、GPIO 驱动高电平后进入左声道模式；U_AMP.4 (GAIN) 接 VSYS，对应 6dB 档。U_MIC 的 L/R 脚连接在 Dossier 中不可见。\",\n      \"recommendation\": \"确认 U_MIC 的 L/R 脚已接到确定电平，并与固件读取的声道一致；确认 6dB 增益符合设计意图。对讲类产品建议在结构上隔离扬声器与麦克风声腔，或在固件中做 AEC 和半双工处理。\"\n    }\n  ]\n}\n",
+  "sandbox_isolated": true
+}

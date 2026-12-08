@@ -1,0 +1,18 @@
+{
+  "case_id": "case03_s31_voice_carrier_4layer",
+  "description": "真实 4 层 ESP32-S31 语音终端扩展底板（几何 DFM 0 BLOCK；因 J_LCD/U_MIC 使用 3.5mm 端子占位封装存在机械语义告警，独立严格审图允许 CONDITIONAL_PASS 或 BLOCK）",
+  "dfm_verdict": "CONDITIONAL_PASS",
+  "allowed_verdicts": [
+    "CONDITIONAL_PASS",
+    "BLOCK"
+  ],
+  "must_find_any_targets": [
+    "U1",
+    "VBAT_ADC",
+    "U_AMP",
+    "U3",
+    "J_LCD",
+    "BOARD"
+  ],
+  "max_hallucinations": 2
+}

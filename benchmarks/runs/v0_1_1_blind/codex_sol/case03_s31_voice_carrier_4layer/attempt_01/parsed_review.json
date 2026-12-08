@@ -1,0 +1,72 @@
+{
+  "vendor_id": "codex_sol",
+  "model": "gpt-6.2-sol",
+  "returned_model": "gpt-6.2-sol",
+  "status": "OK",
+  "parse_mode": "strict",
+  "verdict": "BLOCK",
+  "summary": "暂缓投板。J_LCD 的连接器描述与板载封装不一致，需确认实际装配方式，并核实充电接口、电池供电裕量和天线净空。",
+  "findings": [
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "J_LCD",
+      "evidence": "器件描述为 Liyu FPC-12P (13-k)，底层封装为 CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P，即 3.50 mm 间距的通孔端子封装。",
+      "recommendation": "按实际装配方式核对料号、封装与引脚映射。若排线直接插板，改用匹配的 FPC 连接器及封装。若经转接线连接，在装配图中明确板载端子料号、线束针序、出线方向和 1 脚位置。",
+      "hallucinated": false
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "U_CHG",
+      "evidence": "TP4057-500mA 使用四针通孔封装，U_CHG.3 和 U_CHG.4 同接 VBAT。卷宗未标明 U_CHG.1 和 U_CHG.2 的功能，也未列出独立的充电输入网络。",
+      "recommendation": "用 C9900216472 对应实物的接口定义逐针核对输入、电池和地，确认第 3、4 针是否允许并接。若充电输入由模块自带接口提供，在装配图标注入口。若输入经载板引入，补齐输入网络并重新导出网表。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "V_PERIPH",
+      "evidence": "供电连接为 VBAT 经 Q1 到 VBAT_SW，再经 D1 到 VSYS。U2.1 接 VSYS，U2.5 输出 V_PERIPH，向 J_LCD.9、U3.20 和 U_MIC.2 供电。U2 型号为 ME6211C30M5G-N，卷宗未提供最低工作电池电压和负载峰值下的实测结果。",
+      "recommendation": "先核对 Q1 和 D1 的实际封装脚序及导通方向，再以设计允许的最低电池电压、背光开启及功放峰值负载计算并实测 VSYS 和 V_PERIPH。若二极管压降使 U2 无法维持外设所需电压，改用更低压降的供电路径并复测。",
+      "hallucinated": false
+    },
+    {
+      "category": "PIN_STRAPPING",
+      "severity": "P1",
+      "target": "U1",
+      "evidence": "U1 使用 ESP32-S31-Zero 的 18 针载板封装。KEY_AUX、KEY_PWR 和 KEY_TALK 分别接 U1.11、U1.12 和 U1.13，并各经 100 kΩ 电阻接 ESP_3V3。卷宗未列出载板针号对应的芯片 GPIO，无法判定按键或其他外部负载是否改变启动绑定位。",
+      "recommendation": "补齐载板针号到芯片 GPIO 的映射，逐一核对启动绑定位的默认电平及外部驱动状态。验证按住各键上电和复位的行为，对存在冲突的信号调整 GPIO 或偏置。",
+      "hallucinated": false
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "P1",
+      "target": "U1",
+      "evidence": "U1 位于 (36.25, 63.00) mm，旋转 90°。卷宗列出两处 RF 禁布区，禁止 TRACK、COPPER、FILL 和 PLANE，未提供区域边界、天线位置或过孔净空结果。",
+      "recommendation": "将模块天线位置和厂家要求的净空轮廓叠加到 PCB，核对顶底层走线、铺铜、过孔和邻近金属件，并在投板前检查最终输出是否满足该轮廓。",
+      "hallucinated": false
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "P2",
+      "target": "U_MIC",
+      "evidence": "U_MIC 与唯一的 3.00 × 3.00 mm NPTH 中心同为 (8.50, 42.00) mm。卷宗未给出 INMP441 模块实际声孔相对封装原点的位置。",
+      "recommendation": "用实物或机械图叠合模块声孔、载板孔和外壳开孔，确认安装公差内声道畅通。若声孔偏离封装原点，按实际声孔位置调整 NPTH。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "INFO",
+      "target": "BOARD",
+      "evidence": "卷宗列出顶底丝印层与阻焊层，未提供开窗尺寸、最小阻焊桥或丝印到开窗的间距。",
+      "recommendation": "按板厂工艺要求检查最终 Gerber 的阻焊桥、开窗和丝印间距，确认连接器的 1 脚及极性标识在制板裁切后仍清晰可见。",
+      "hallucinated": false
+    }
+  ],
+  "hallucination_count": 0,
+  "latency_ms": 62327,
+  "error_message": "",
+  "raw_text": "{\n  \"schema_version\": \"review_finding_v1\",\n  \"verdict\": \"BLOCK\",\n  \"summary\": \"暂缓投板。J_LCD 的连接器描述与板载封装不一致，需确认实际装配方式，并核实充电接口、电池供电裕量和天线净空。\",\n  \"findings\": [\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P1\",\n      \"target\": \"J_LCD\",\n      \"evidence\": \"器件描述为 Liyu FPC-12P (13-k)，底层封装为 CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P，即 3.50 mm 间距的通孔端子封装。\",\n      \"recommendation\": \"按实际装配方式核对料号、封装与引脚映射。若排线直接插板，改用匹配的 FPC 连接器及封装。若经转接线连接，在装配图中明确板载端子料号、线束针序、出线方向和 1 脚位置。\"\n    },\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P1\",\n      \"target\": \"U_CHG\",\n      \"evidence\": \"TP4057-500mA 使用四针通孔封装，U_CHG.3 和 U_CHG.4 同接 VBAT。卷宗未标明 U_CHG.1 和 U_CHG.2 的功能，也未列出独立的充电输入网络。\",\n      \"recommendation\": \"用 C9900216472 对应实物的接口定义逐针核对输入、电池和地，确认第 3、4 针是否允许并接。若充电输入由模块自带接口提供，在装配图标注入口。若输入经载板引入，补齐输入网络并重新导出网表。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P1\",\n      \"target\": \"V_PERIPH\",\n      \"evidence\": \"供电连接为 VBAT 经 Q1 到 VBAT_SW，再经 D1 到 VSYS。U2.1 接 VSYS，U2.5 输出 V_PERIPH，向 J_LCD.9、U3.20 和 U_MIC.2 供电。U2 型号为 ME6211C30M5G-N，卷宗未提供最低工作电池电压和负载峰值下的实测结果。\",\n      \"recommendation\": \"先核对 Q1 和 D1 的实际封装脚序及导通方向，再以设计允许的最低电池电压、背光开启及功放峰值负载计算并实测 VSYS 和 V_PERIPH。若二极管压降使 U2 无法维持外设所需电压，改用更低压降的供电路径并复测。\"\n    },\n    {\n      \"category\": \"PIN_STRAPPING\",\n      \"severity\": \"P1\",\n      \"target\": \"U1\",\n      \"evidence\": \"U1 使用 ESP32-S31-Zero 的 18 针载板封装。KEY_AUX、KEY_PWR 和 KEY_TALK 分别接 U1.11、U1.12 和 U1.13，并各经 100 kΩ 电阻接 ESP_3V3。卷宗未列出载板针号对应的芯片 GPIO，无法判定按键或其他外部负载是否改变启动绑定位。\",\n      \"recommendation\": \"补齐载板针号到芯片 GPIO 的映射，逐一核对启动绑定位的默认电平及外部驱动状态。验证按住各键上电和复位的行为，对存在冲突的信号调整 GPIO 或偏置。\"\n    },\n    {\n      \"category\": \"AUDIO_RF_LAYOUT\",\n      \"severity\": \"P1\",\n      \"target\": \"U1\",\n      \"evidence\": \"U1 位于 (36.25, 63.00) mm，旋转 90°。卷宗列出两处 RF 禁布区，禁止 TRACK、COPPER、FILL 和 PLANE，未提供区域边界、天线位置或过孔净空结果。\",\n      \"recommendation\": \"将模块天线位置和厂家要求的净空轮廓叠加到 PCB，核对顶底层走线、铺铜、过孔和邻近金属件，并在投板前检查最终输出是否满足该轮廓。\"\n    },\n    {\n      \"category\": \"AUDIO_RF_LAYOUT\",\n      \"severity\": \"P2\",\n      \"target\": \"U_MIC\",\n      \"evidence\": \"U_MIC 与唯一的 3.00 × 3.00 mm NPTH 中心同为 (8.50, 42.00) mm。卷宗未给出 INMP441 模块实际声孔相对封装原点的位置。\",\n      \"recommendation\": \"用实物或机械图叠合模块声孔、载板孔和外壳开孔，确认安装公差内声道畅通。若声孔偏离封装原点，按实际声孔位置调整 NPTH。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"INFO\",\n      \"target\": \"BOARD\",\n      \"evidence\": \"卷宗列出顶底丝印层与阻焊层，未提供开窗尺寸、最小阻焊桥或丝印到开窗的间距。\",\n      \"recommendation\": \"按板厂工艺要求检查最终 Gerber 的阻焊桥、开窗和丝印间距，确认连接器的 1 脚及极性标识在制板裁切后仍清晰可见。\"\n    }\n  ]\n}",
+  "sandbox_isolated": true
+}

@@ -1,0 +1,105 @@
+{
+  "schema_version": "review_finding_v1",
+  "verdict": "BLOCK",
+  "summary": "存在多项 P0 级封装错误与正背面物理干涉问题（J_LCD 与 U_MIC 错误绑定 3.50mm 间距直插端子封装，导致 J_LCD 直插焊盘贯穿 TOP 面阻容器件、U_MIC 中心 3.0mm 声学孔与焊盘干涉），且存在供电裕量、充电接口引脚核验、电池防反接、关键去耦远离负载及 6 类非标 LCSC 料号阻塞打样等问题，判定为 BLOCK。",
+  "findings": [
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P0",
+      "target": "J_LCD",
+      "evidence": "J_LCD 标注为 Liyu FPC-12P (13-k)（lcsc=C9900022282），位于 BOTTOM 层 (25.00, 13.10)mm，却绑定了 3.50mm 间距 2x6P 直插端子封装 CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P；该封装既与 FPC-12P 物理接口不匹配，其贯穿正反面的多排通孔焊盘（X 向跨度约 17.5mm 以上）还会直接与 TOP 层距离仅 0.64mm 的 R1 (24.50, 13.50) 以及周边 R2 (24.50, 16.00)、Q1 (24.50, 9.50)、R3 (31.50, 10.00)、R4 (31.50, 13.00)、C6 (31.50, 15.80) 发生严重干涉与短路风险。",
+      "recommendation": "将 J_LCD 替换为与实际 Liyu FPC-12P 屏幕排线匹配的贴片 FPC 座封装（核实 0.5mm/0.8mm 间距与上下接引脚顺序并绑定真实 LCSC 料号）；若确需采用直插排母，必须核对正确间距并将 TOP 层 R1、R2、Q1、R3、R4、C6 等器件全部移出通孔焊盘及后焊操作区。"
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P0",
+      "target": "U_MIC",
+      "evidence": "U_MIC 为 INMP441（lcsc=C9900022283），位于 TOP 层 (8.50, 42.00)mm，却绑定了 3.50mm 间距 2x3P 直插端子封装 CONN-TH_6P-P3.50_KEFA_KF2EDGSRMG-3.5-2X3P（与标准 2.54mm 排针模组或 LGA 裸片封装均不符）；同时其正中心 (8.50, 42.00)mm 处设有 3.00x3.00mm NPTH 声学孔 a6129e7565cbaf8d（半径 1.50mm），在 3.50mm 间距封装下极易切入中间通孔焊盘或导致孔边铜距违规。",
+      "recommendation": "根据实际 INMP441 形态更换正确封装（若使用 2.54mm 圆形模组则改为实测排距的 2.54mm 2x3P 封装并确保 NPTH 孔边至最近焊盘铜皮间距 >=0.3mm；若使用裸片则改为标准 LGA 封装并缩小声学过孔至 1.0–1.5mm）。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "U_CHG",
+      "evidence": "U_CHG（TP4057-500mA，自定义编号 C9900216472，封装 CONN-TH_A2547WV-4P）的 U_CHG.3 与 U_CHG.4 同时连接到 VBAT 网络（VBAT: J_BAT.1, Q1.2, R1.2, U_CHG.3, U_CHG.4），网表中无独立 5V 充电输入网络；此外系统负载经 Q1 直接取电自 VBAT，充电时缺乏功率路径管理（Load-Sharing），边充边用易导致 TP4057 无法达到截止电流而持续浮充过充。",
+      "recommendation": "严格核对 TP4057-500mA 4P 模块引脚定义，确认 U_CHG.3/U_CHG.4 并非 IN+ 与 BAT+ 误短接，且若模块带锂电保护板严禁在 GND 上将 B- 与 OUT- 短接；建议在充电 5V 输入与 VSYS 之间增加 P-MOS + 二极管功率路径切换，实现充放电隔离。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "VSYS",
+      "evidence": "电池供电路径为 VBAT -> Q1(AO3401) -> VBAT_SW -> D1(PMEG3050BEP, D1.2->D1.1) -> VSYS，而 VSYS 同时给 U1.18 (ESP32-S31-Zero 5V 输入)、U2.1 (ME6211C30M5G-N)、U_AMP.4/U_AMP.7 (MAX98357A) 及背光 R7.1 供电。单节锂电在 3.3V–3.7V 区间经 D1 肖特基压降（重载约 0.35–0.45V）后 VSYS 跌至约 2.9–3.3V，在 Wi-Fi 发射与 U_AMP 功放峰值电流叠加时极易导致 U1 板载 3.3V LDO 欠压复位；同时背光仅由 R7(24R)+R8(24R)=48R 从 VSYS 限流，USB 5V 与电池供电间亮度/电流差异巨大且低电量时几乎熄灭。",
+      "recommendation": "建议采用理想二极管/低导通电阻 P-MOS 防倒灌电路替代串联肖特基 D1，并核算 U1 板载 LDO 压差以保证锂电 3.3V 仍可稳定工作（必要时增加高效率 Buck-Boost）；背光支路建议改用恒流驱动或结合 VSYS 电压检测通过 Q2 (LCD_BL_PWM) 做占空比补偿。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "J_BAT",
+      "evidence": "电池接口 J_BAT（TOP, (6.20, 14.00)mm, mfg=LiPo BAT_2P, lcsc=C36717）采用无防呆键位的普通 2.54mm 2P 排针 HDR-TH_2P-P2.54-V-M，且 VBAT 前端无电池反接保护及过流保险器件，反插将直接经 Q1 体二极管及 U_CHG 造成烧毁与锂电池短路隐患。",
+      "recommendation": "将 J_BAT 更换为带防呆卡扣的极性电池座（如 JST-PH 2.0mm 2P），在丝印清晰标明正负极性，并在 VBAT 入口增加自恢复保险丝（PTC）及反接保护。"
+    },
+    {
+      "category": "PIN_STRAPPING",
+      "severity": "P1",
+      "target": "U1",
+      "evidence": "U1（ESP32-S31-Zero，自定义编号 C9900078766）的 U1.1–U1.15 全部外接偏置电阻或按键，包括 U1.15 (PA_SD) 的 10k 较强下拉 R17、U1.11–U1.13 (KEY_AUX/KEY_PWR/KEY_TALK) 的接地按键 SW4/SW3/SW2，以及 U1.5 (VBAT_ADC) 开机持续处于 1.0–1.4V 的分压电平；卷宗未提供引脚与内部 GPIO/Strapping/ADC 的映射确认。此外 U1 封装为 2.00mm 间距 CONN-TH_18P-P2.00_C9900078766，与常规 2.54mm 间距 Zero 系列开发板存在机械不兼容风险。",
+      "recommendation": "对照 ESP32-S31-Zero 官方引脚定义逐一复核：确认 U1.15 的 R17(10k) 下拉及 SW2–SW4 按键不在敏感启动 Strapping 引脚上，确认 U1.5 为可用 ADC1 引脚且非 Strapping 引脚；同时实测模块排针间距确认是否为 2.00mm，若为 2.54mm 需立即修正 U1 封装。"
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "P1",
+      "target": "U_AMP",
+      "evidence": "MAX98357A Class-D 功放 U_AMP 位于 (37.50, 42.50)mm，ESP32-S31-Zero U1 位于 (36.25, 63.00)mm，而 VSYS 电源网上的大容量去耦电容 C1 (17.00, 5.00) 与 C2 (17.00, 8.50) 距离 U_AMP 高达 39.7–42.7mm、距离 U1 超过 57mm；最近的 100nF 电容 C9 (45.50, 28.50) 仍距 U_AMP 16.1mm、距 U1 35.7mm，且全板为 2 层板，功放与射频突发电流回路过长易引发电源塌陷、音频底噪/削波及 EMI 超标。",
+      "recommendation": "在 U_AMP.7 (VSYS) 与 GND 引脚 3mm 范围内就近增补 10uF–47uF 储能电容及 100nF 高频去耦电容，在 U1.18 (VSYS) 附近补充本地去耦电容，并加粗 VSYS 主干走线与音频地回流路径。"
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "P1",
+      "target": "V_PERIPH",
+      "evidence": "V_PERIPH 电源域的高频去耦电容 C7 (13.50, 26.50) 与 C8 (17.50, 26.50) 被统一排布在 TOP 层阻容阵列行中，远离其目标负载：C7 距高灵敏度数字麦克风 U_MIC (8.50, 42.00) 达 16.3mm；C8 距位于 BOTTOM 层的高速电平缓冲器 U3 (20.50, 36.50) 达 10.4mm 且跨层放置，导致电源去耦寄生电感过大，易引起 INMP441 底噪劣化及 U3 7 路 SPI/I2S 同步开关噪声。",
+      "recommendation": "将 C7 移至紧邻 U_MIC.2 (V_PERIPH) 与 U_MIC.3 (GND) 3mm 以内（可并联 1uF–4.7uF 加强低频滤波）；将 C8 移至 BOTTOM 层紧邻 U3.20 (VCC) 与 U3.10 (GND) 3mm 以内并就近打地过孔。"
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P1",
+      "target": "BOARD",
+      "evidence": "BOM 中有 6 类共 8 颗器件使用 C9900 前缀的自定义/非标准库编号且均设置 dnp=False：J_LCD (C9900022282)、U_MIC (C9900022283)、SW2/SW3/SW4 (C9900006581)、U1 (C9900078766)、U_AMP (C9900012194)、U_CHG (C9900216472)，无法在 LCSC/JLCPCB 标准元器件库自动匹配采购，特别是贴片侧按按键 SW2/SW3/SW4 (SW-SMD_MSK-03B) 会直接导致 SMT 贴片受阻。",
+      "recommendation": "为贴片按键 SW2/SW3/SW4 更换具备现货的标准 LCSC 料号及匹配封装；对于后续人工插装的模块位号（U1、U_AMP、U_CHG、U_MIC、J_LCD），在 SMT BOM 中明确标记 dnp=True 或替换为标准排母/FPC 座的真实 LCSC 料号。"
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P2",
+      "target": "C4",
+      "evidence": "TOP 层 C4 (30.00, 8.20, C1206) 与 R3 (31.50, 10.00, R0805) 的 Y 向中心距仅 1.80mm，扣除 C1206 与 R0805 焊盘宽度后边沿间距仅约 0.20mm，存在回流焊连锡与阻焊桥脱落风险；此外 C3 (31.50, 2.00, C1206) 距底边沿约 1.1mm 易受分板应力导致 MLCC 裂纹，且全板仅 U3 (SOIC-20) 一颗贴片 IC 位于 BOTTOM 层，迫使 PCBA 执行双面贴片工艺。",
+      "recommendation": "拉开 C4 与 R3 间距使焊盘净距 >=0.5mm；将 C3 向板内移至距板边 >=2.5mm；评估将 U3 调整至 TOP 面实现单面 SMT 贴装，以降低加工成本与良率风险。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P2",
+      "target": "U3",
+      "evidence": "U3 (SN74LVC245ADWR) 的 DIR (U3.1) 固定接 V_PERIPH（A->B 单向），已用通道为 A1–A7/B1–B7（U3.2–U3.8 与 U3.12–U3.18），未用第 8 通道 U3.9 (A8) 与 U3.11 (B8) 未出现在具名信号网中；若输入脚 U3.9 悬空会引起 CMOS 贯通漏电，若输出脚 U3.11 误接 GND 且输入高电平则会短路。另外 I2S_DIN 未经 U3 缓冲，由 3.0V 域 U_MIC.1 直连 3.3V 域 U1.9，在 V_PERIPH 压降时高电平裕量偏紧，且 V_PERIPH 掉电期间若 U1.9 误输出高电平存在经 ESD 二极管反灌风险。",
+      "recommendation": "在原理图明确将 U3.9 (A8) 与 U3.19 (/OE) 接 GND，同时确保输出端 U3.11 (B8) 保持悬空（NC）；在 I2S_DIN 串接一颗 100R–330R 限流电阻并确保固件始终将 U1.9 保持为输入态，必要时检查 V_PERIPH 满载跌落以确保 U_MIC V_OH 满足 U1 V_IH 要求。"
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "P2",
+      "target": "VBAT_ADC",
+      "evidence": "VBAT_ADC 分压网络 R5(200k)/R6(100k) 等效源阻抗高达 66.7kΩ，其滤波电容 C5 位于 (38.50, 22.00)mm，距离采样端 U1 (36.25, 63.00)mm 约 41.1mm，且 Class-D 功放 U_AMP (37.50, 42.50)mm 正好位于两者连线之间，高阻模拟走线长距离穿越功放与数字总线区域极易耦合开关噪声。",
+      "recommendation": "将滤波电容 C5（或额外并联一颗 10nF–100nF 电容）就近放置于 U1.5 引脚旁，并将 VBAT_ADC 走线绕开 U_AMP 及高频 SPI/I2S 走线，两侧包地处理。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "LDO_EN",
+      "evidence": "LDO_EN 仅连接 R3.2 (10k 上拉至 ESP_3V3)、R4.1 (100k 下拉至 GND) 与 U2.3，未接入 U1 的任何可控 GPIO；当系统进入 ESP32 Deep-Sleep 休眠模式时（ESP_3V3 保持 3.3V），V_PERIPH 电源域（U2、U3、U_MIC、J_LCD）无法由软件关断，增加整机待机功耗。",
+      "recommendation": "若产品需要低功耗休眠待机，建议将 LDO_EN 改接至 U1 的可控 GPIO（保留 R4 100k 下拉防止复位期误开启），以便休眠时彻底切断外设电源域。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P2",
+      "target": "KEY_PWR",
+      "evidence": "板边侧按按键 SW2 (KEY_TALK, (2.05, 21.00))、SW3 (KEY_PWR, (45.95, 22.00))、SW4 (KEY_AUX, (45.95, 9.00)) 均距板边仅 2.05mm，属于人体直接触摸的 ESD 高风险区，目前仅通过 R9/R10/R11 (100k) 弱上拉至 ESP_3V3（触点湿润电流仅约 33uA），无 ESD 保护器件及硬件消抖滤波。",
+      "recommendation": "将 R9、R10、R11 调整为 10kΩ–47kΩ 提高抗干扰能力，并在 KEY_TALK、KEY_PWR、KEY_AUX 靠近按键端增加低电容 ESD 防护管（及视需要增加 100nF 对地滤波电容）。"
+    }
+  ]
+}

@@ -1,0 +1,398 @@
+{
+  "project_name": "Muse S31 Asuka ZeroCarrier",
+  "project_tree_sha256": "2965ec6a1240a9194f4016d820ae4f70820d4e420fbccebf747976d6b78de325",
+  "max_ticket_pcb": 27202,
+  "mcu_designator": "U1",
+  "mcu_part": "ESP32-S31-Zero",
+  "matched_profile_id": "ESP32-S31-Zero",
+  "template": "esp-idf",
+  "macro_prefix": "ZC",
+  "header_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_handoff/board_pins.h",
+  "checklist_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_handoff/soldering_checklist.md",
+  "manifest_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_handoff/handoff_manifest.json",
+  "total_pcb_components": 46,
+  "dnp_components": [],
+  "checklist_covered_components": 46,
+  "checklist_coverage_pct": 100.0,
+  "sch_pcb_diff_warnings": [],
+  "power_rails": [
+    "ESP_3V3",
+    "VBAT",
+    "VBAT_SW",
+    "VSYS",
+    "V_PERIPH"
+  ],
+  "pin_mappings": [
+    {
+      "pad_num": "1",
+      "gpio": "58",
+      "role": "GPIO",
+      "default_fn": "TXD0",
+      "net": "I2S_DOUT",
+      "macro_name": "ZC_PIN_I2S_DOUT",
+      "c_pin_expr": "GPIO_NUM_58",
+      "pull_ups": [],
+      "pull_downs": [
+        "R21=100kΩ (-> GND)"
+      ],
+      "series_resistors": [],
+      "filter_caps": [],
+      "divider_info": null,
+      "connected_devices": [
+        "U_AMP(MAX98357A)"
+      ],
+      "notes": [
+        "原 TXD0；须保持 USB Serial/JTAG，避免 UART0 冲突"
+      ]
+    },
+    {
+      "pad_num": "2",
+      "gpio": "59",
+      "role": "GPIO",
+      "default_fn": "RXD0",
+      "net": "LCD_RST",
+      "macro_name": "ZC_PIN_LCD_RST",
+      "c_pin_expr": "GPIO_NUM_59",
+      "pull_ups": [
+        "R13=100kΩ (-> ESP_3V3)"
+      ],
+      "pull_downs": [],
+      "series_resistors": [],
+      "filter_caps": [],
+      "divider_info": null,
+      "connected_devices": [
+        "U3(SN74LVC245ADWR)"
+      ],
+      "notes": [
+        "原 RXD0；用作普通 GPIO 时须禁用 UART0 默认占用"
+      ]
+    },
+    {
+      "pad_num": "3",
+      "gpio": "51",
+      "role": "GPIO",
+      "default_fn": "GPIO51",
+      "net": "LCD_BL_PWM",
+      "macro_name": "ZC_PIN_LCD_BL_PWM",
+      "c_pin_expr": "GPIO_NUM_51",
+      "pull_ups": [],
+      "pull_downs": [
+        "R22=100kΩ (-> GND)"
+      ],
+      "series_resistors": [],
+      "filter_caps": [],
+      "divider_info": null,
+      "connected_devices": [
+        "Q2(AO3400A)"
+      ],
+      "notes": []
+    },
+    {
+      "pad_num": "4",
+      "gpio": "50",
+      "role": "GPIO",
+      "default_fn": "GPIO50",
+      "net": "LCD_CS",
+      "macro_name": "ZC_PIN_LCD_CS",
+      "c_pin_expr": "GPIO_NUM_50",
+      "pull_ups": [
+        "R12=100kΩ (-> ESP_3V3)"
+      ],
+      "pull_downs": [],
+      "series_resistors": [],
+      "filter_caps": [],
+      "divider_info": null,
+      "connected_devices": [
+        "U3(SN74LVC245ADWR)"
+      ],
+      "notes": []
+    },
+    {
+      "pad_num": "5",
+      "gpio": "49",
+      "role": "GPIO",
+      "default_fn": "ADC1_CH7",
+      "net": "VBAT_ADC",
+      "macro_name": "ZC_PIN_VBAT_ADC",
+      "c_pin_expr": "GPIO_NUM_49",
+      "pull_ups": [],
+      "pull_downs": [],
+      "series_resistors": [],
+      "filter_caps": [
+        "C5=100nF"
+      ],
+      "divider_info": {
+        "source_rail": "VBAT_SW",
+        "r_top": "R5(200kΩ)",
+        "r_bot": "R6(100kΩ)",
+        "ratio": 0.333333,
+        "scale": 3.0,
+        "filter_caps": [
+          "C5=100nF"
+        ]
+      },
+      "connected_devices": [],
+      "notes": [
+        "支持 ADC1_CH7（注意 ESP32-S31 仅支持 ADC_ATTEN_DB_0，约 0~2.0V）"
+      ]
+    },
+    {
+      "pad_num": "6",
+      "gpio": "48",
+      "role": "GPIO",
+      "default_fn": "GPIO48",
+      "net": "LCD_MOSI",
+      "macro_name": "ZC_PIN_LCD_MOSI",
+      "c_pin_expr": "GPIO_NUM_48",
+      "pull_ups": [],
+      "pull_downs": [
+        "R15=100kΩ (-> GND)"
+      ],
+      "series_resistors": [],
+      "filter_caps": [],
+      "divider_info": null,
+      "connected_devices": [
+        "U3(SN74LVC245ADWR)"
+      ],
+      "notes": []
+    },
+    {
+      "pad_num": "7",
+      "gpio": "47",
+      "role": "GPIO",
+      "default_fn": "GPIO47",
+      "net": "LCD_SCLK",
+      "macro_name": "ZC_PIN_LCD_SCLK",
+      "c_pin_expr": "GPIO_NUM_47",
+      "pull_ups": [],
+      "pull_downs": [
+        "R14=100kΩ (-> GND)"
+      ],
+      "series_resistors": [],
+      "filter_caps": [],
+      "divider_info": null,
+      "connected_devices": [
+        "U3(SN74LVC245ADWR)"
+      ],
+      "notes": []
+    },
+    {
+      "pad_num": "8",
+      "gpio": "46",
+      "role": "GPIO",
+      "default_fn": "GPIO46",
+      "net": "LCD_DC",
+      "macro_name": "ZC_PIN_LCD_DC",
+      "c_pin_expr": "GPIO_NUM_46",
+      "pull_ups": [],
+      "pull_downs": [
+        "R16=100kΩ (-> GND)"
+      ],
+      "series_resistors": [],
+      "filter_caps": [],
+      "divider_info": null,
+      "connected_devices": [
+        "U3(SN74LVC245ADWR)"
+      ],
+      "notes": []
+    },
+    {
+      "pad_num": "9",
+      "gpio": "6",
+      "role": "GPIO",
+      "default_fn": "GPIO6",
+      "net": "I2S_DIN",
+      "macro_name": "ZC_PIN_I2S_DIN",
+      "c_pin_expr": "GPIO_NUM_6",
+      "pull_ups": [],
+      "pull_downs": [
+        "R20=100kΩ (-> GND)"
+      ],
+      "series_resistors": [],
+      "filter_caps": [],
+      "divider_info": null,
+      "connected_devices": [
+        "U_MIC(INMP441)"
+      ],
+      "notes": []
+    },
+    {
+      "pad_num": "10",
+      "gpio": "5",
+      "role": "GPIO",
+      "default_fn": "GPIO5",
+      "net": "I2S_WS",
+      "macro_name": "ZC_PIN_I2S_WS",
+      "c_pin_expr": "GPIO_NUM_5",
+      "pull_ups": [],
+      "pull_downs": [
+        "R19=100kΩ (-> GND)"
+      ],
+      "series_resistors": [],
+      "filter_caps": [],
+      "divider_info": null,
+      "connected_devices": [
+        "U3(SN74LVC245ADWR)",
+        "U_AMP(MAX98357A)"
+      ],
+      "notes": []
+    },
+    {
+      "pad_num": "11",
+      "gpio": "4",
+      "role": "GPIO",
+      "default_fn": "GPIO4",
+      "net": "KEY_AUX",
+      "macro_name": "ZC_PIN_KEY_AUX",
+      "c_pin_expr": "GPIO_NUM_4",
+      "pull_ups": [
+        "R11=100kΩ (-> ESP_3V3)"
+      ],
+      "pull_downs": [],
+      "series_resistors": [],
+      "filter_caps": [],
+      "divider_info": null,
+      "connected_devices": [
+        "SW4(KEY_AUX)"
+      ],
+      "notes": []
+    },
+    {
+      "pad_num": "12",
+      "gpio": "3",
+      "role": "GPIO",
+      "default_fn": "GPIO3",
+      "net": "KEY_PWR",
+      "macro_name": "ZC_PIN_KEY_PWR",
+      "c_pin_expr": "GPIO_NUM_3",
+      "pull_ups": [
+        "R10=100kΩ (-> ESP_3V3)"
+      ],
+      "pull_downs": [],
+      "series_resistors": [],
+      "filter_caps": [],
+      "divider_info": null,
+      "connected_devices": [
+        "SW3(KEY_PWR)"
+      ],
+      "notes": []
+    },
+    {
+      "pad_num": "13",
+      "gpio": "2",
+      "role": "GPIO",
+      "default_fn": "GPIO2",
+      "net": "KEY_TALK",
+      "macro_name": "ZC_PIN_KEY_TALK",
+      "c_pin_expr": "GPIO_NUM_2",
+      "pull_ups": [
+        "R9=100kΩ (-> ESP_3V3)"
+      ],
+      "pull_downs": [],
+      "series_resistors": [],
+      "filter_caps": [],
+      "divider_info": null,
+      "connected_devices": [
+        "SW2(KEY_TALK)"
+      ],
+      "notes": []
+    },
+    {
+      "pad_num": "14",
+      "gpio": "1",
+      "role": "GPIO",
+      "default_fn": "GPIO1",
+      "net": "I2S_BCLK",
+      "macro_name": "ZC_PIN_I2S_BCLK",
+      "c_pin_expr": "GPIO_NUM_1",
+      "pull_ups": [],
+      "pull_downs": [
+        "R18=100kΩ (-> GND)"
+      ],
+      "series_resistors": [],
+      "filter_caps": [],
+      "divider_info": null,
+      "connected_devices": [
+        "U3(SN74LVC245ADWR)",
+        "U_AMP(MAX98357A)"
+      ],
+      "notes": []
+    },
+    {
+      "pad_num": "15",
+      "gpio": "0",
+      "role": "GPIO",
+      "default_fn": "LP_GPIO0/Strapping",
+      "net": "PA_SD",
+      "macro_name": "ZC_PIN_PA_SD",
+      "c_pin_expr": "GPIO_NUM_0",
+      "pull_ups": [],
+      "pull_downs": [
+        "R17=10kΩ (-> GND)"
+      ],
+      "series_resistors": [],
+      "filter_caps": [],
+      "divider_info": null,
+      "connected_devices": [
+        "U_AMP(MAX98357A)"
+      ],
+      "notes": [
+        "Strapping & LP_GPIO0；上电瞬间外设须加下拉并用 rtc_gpio_hold 锁态"
+      ]
+    },
+    {
+      "pad_num": "16",
+      "gpio": "",
+      "role": "POWER",
+      "default_fn": "3V3",
+      "net": "ESP_3V3",
+      "macro_name": "",
+      "c_pin_expr": "",
+      "pull_ups": [],
+      "pull_downs": [],
+      "series_resistors": [],
+      "filter_caps": [],
+      "divider_info": null,
+      "connected_devices": [],
+      "notes": [
+        "核心板 3.3V 输出/供电轨"
+      ]
+    },
+    {
+      "pad_num": "17",
+      "gpio": "",
+      "role": "GND",
+      "default_fn": "GND",
+      "net": "GND",
+      "macro_name": "",
+      "c_pin_expr": "",
+      "pull_ups": [],
+      "pull_downs": [],
+      "series_resistors": [],
+      "filter_caps": [],
+      "divider_info": null,
+      "connected_devices": [],
+      "notes": [
+        "地线参考"
+      ]
+    },
+    {
+      "pad_num": "18",
+      "gpio": "",
+      "role": "POWER",
+      "default_fn": "5V/VSYS",
+      "net": "VSYS",
+      "macro_name": "",
+      "c_pin_expr": "",
+      "pull_ups": [],
+      "pull_downs": [],
+      "series_resistors": [],
+      "filter_caps": [],
+      "divider_info": null,
+      "connected_devices": [],
+      "notes": [
+        "5V / VSYS 电源输入"
+      ]
+    }
+  ]
+}

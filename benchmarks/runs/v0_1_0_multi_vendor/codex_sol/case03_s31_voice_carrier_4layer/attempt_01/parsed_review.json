@@ -1,0 +1,88 @@
+{
+  "vendor_id": "codex_sol",
+  "model": "gpt-6.2-sol",
+  "returned_model": "gpt-6.2-sol",
+  "status": "OK",
+  "parse_mode": "strict",
+  "verdict": "BLOCK",
+  "summary": "J_LCD、U_MIC 的标称器件与 PCB 封装存在机械接口冲突，U_CHG 的充电输入也未在卷宗中体现。应先核实接口与电源连接，再关闭丝印问题后放板。",
+  "findings": [
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "J_LCD",
+      "evidence": "器件标为 Liyu FPC-12P (13-k)，PCB 封装为 CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P，标识的是 3.50 mm 间距、2×6 通孔端子封装。",
+      "recommendation": "按实际装配连接器的机械图核对封装、插接方向及 1 脚位置。若使用 FPC，换成匹配间距和触点方向的封装，并逐脚复核显示信号、电源、地和背光。若使用线束转接，在 BOM 和装配图中注明实装端子及转接线序。",
+      "hallucinated": false
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "U_MIC",
+      "evidence": "器件标为 INMP441，PCB 封装为 CONN-TH_6P-P3.50_KEFA_KF2EDGSRMG-3.5-2X3P。卷宗未给出麦克风模块或转接件与该 2×3 通孔端子封装的机械和针序对应关系。",
+      "recommendation": "以实装模块或转接件的图纸核对焊盘间距、外形、安装方向及六个引脚的定义。使 PCB 封装、针脚映射和 BOM 与同一实装器件一致。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "U_CHG",
+      "evidence": "U_CHG 标为 TP4057-500mA，使用四针通孔封装。卷宗显示 U_CHG.3、U_CHG.4 同接 VBAT，列出的非地网络中没有其余两脚，也没有给出充电输入连接。",
+      "recommendation": "按实际充电模块的连接器针表核对四脚，确认两个 VBAT 脚是否应并接，并在完整原理图和网表中明确充电输入与回流路径。使用限流电源验证充电电流及终止行为后放板。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "VSYS",
+      "evidence": "VSYS 同接 D1.1、U1.18、U2.1、U_AMP.4、U_AMP.7 及背光电阻 R7.1，D1.2 接 VBAT_SW。卷宗未给出 U1.18 的供电属性、D1 的极性映射或负载预算。",
+      "recommendation": "按 U1 模块规格和 D1 封装图核对供电方向。分别验证电池供电、U1 外部供电和关机状态下的 VSYS 电压及反灌电流，并在低电池电压下叠加音频峰值和背光满载，测量 VSYS 与 V_PERIPH 的最低电压。",
+      "hallucinated": false
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P2",
+      "target": "U3",
+      "evidence": "U3 为 SN74LVC245ADWR，U3.1 与 U3.20 同接 V_PERIPH。U1 的 LCD 和 I²S 时钟信号接 U3 输入侧，输出侧接 J_LCD 与 U_MIC。卷宗中 GND 连接被截断，未显示 U3.19 的实际归属。",
+      "recommendation": "在完整网表中确认 U3.19 的使能状态，并用 U1 的最差输出高电平对照 U3 在实际供电范围内的输入高电平门限。若裕量不足，改用输入门限与 U1 电平兼容的缓冲器，并复核上电期间的输出状态。",
+      "hallucinated": false
+    },
+    {
+      "category": "PIN_STRAPPING",
+      "severity": "P2",
+      "target": "U1",
+      "evidence": "U1.11、U1.12、U1.13 分别接 KEY_AUX、KEY_PWR、KEY_TALK，各经 100 kΩ 上拉至 ESP_3V3。U1 还连接带外部偏置的 LCD 和功放控制信号。卷宗仅列模块针号，未提供对应 GPIO 或启动采样要求。",
+      "recommendation": "将模块针号映射到实际 GPIO，逐项核对绑带脚在复位采样窗口内的电平。覆盖按键按下时的冷启动和复位场景。若按键或外部偏置改变启动模式，调整引脚分配或偏置网络。",
+      "hallucinated": false
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "P2",
+      "target": "U_MIC",
+      "evidence": "唯一的 NPTH 位于 (8.50, 42.00) mm，尺寸为 3.00×3.00 mm，与 U_MIC 的放置坐标相同。G4_NPTH_CLEARANCE 通过，卷宗未给出实际模块的声孔位置。",
+      "recommendation": "按实装麦克风的声孔位置、朝向及外壳进声口叠图核对。若该孔承担进声功能，确保孔、声口和密封件对齐，并在装壳样机上验证收音。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P2",
+      "target": "BOARD",
+      "evidence": "G1_SILK_OVER_PAD 报告 17 处重叠，最小间距为 0.0 mm。C1、R3、R6、R7 的位号分别覆盖 C2.1、R4.1、C5.1、R8.1 的阻焊开窗，其余告警涉及 U2、R3、D1、C4、SW2、SW3、SW4 附近的封装丝印。",
+      "recommendation": "将四个位号移出阻焊开窗，修剪其余冲突的封装丝印并保留可辨识的极性及方向标记。重新导出 Gerber，按板厂丝印至阻焊开窗的最小间距复查，关闭全部 17 处告警。",
+      "hallucinated": false
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "INFO",
+      "target": "BOARD",
+      "evidence": "G5_BOM_LCSC 通过且无告警。卷宗中的物料字段混用完整料号和阻容标称值，未列出库存、交期或替代料。",
+      "recommendation": "下单前按实装 BOM 核对制造商料号、封装、关键电气规格及可采购数量，优先关闭 J_LCD、U_MIC 与 U_CHG 的接口和料号对应问题。",
+      "hallucinated": false
+    }
+  ],
+  "hallucination_count": 0,
+  "latency_ms": 61718,
+  "error_message": "",
+  "raw_text": "{\n  \"schema_version\": \"review_finding_v1\",\n  \"verdict\": \"BLOCK\",\n  \"summary\": \"J_LCD、U_MIC 的标称器件与 PCB 封装存在机械接口冲突，U_CHG 的充电输入也未在卷宗中体现。应先核实接口与电源连接，再关闭丝印问题后放板。\",\n  \"findings\": [\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P1\",\n      \"target\": \"J_LCD\",\n      \"evidence\": \"器件标为 Liyu FPC-12P (13-k)，PCB 封装为 CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P，标识的是 3.50 mm 间距、2×6 通孔端子封装。\",\n      \"recommendation\": \"按实际装配连接器的机械图核对封装、插接方向及 1 脚位置。若使用 FPC，换成匹配间距和触点方向的封装，并逐脚复核显示信号、电源、地和背光。若使用线束转接，在 BOM 和装配图中注明实装端子及转接线序。\"\n    },\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P1\",\n      \"target\": \"U_MIC\",\n      \"evidence\": \"器件标为 INMP441，PCB 封装为 CONN-TH_6P-P3.50_KEFA_KF2EDGSRMG-3.5-2X3P。卷宗未给出麦克风模块或转接件与该 2×3 通孔端子封装的机械和针序对应关系。\",\n      \"recommendation\": \"以实装模块或转接件的图纸核对焊盘间距、外形、安装方向及六个引脚的定义。使 PCB 封装、针脚映射和 BOM 与同一实装器件一致。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P1\",\n      \"target\": \"U_CHG\",\n      \"evidence\": \"U_CHG 标为 TP4057-500mA，使用四针通孔封装。卷宗显示 U_CHG.3、U_CHG.4 同接 VBAT，列出的非地网络中没有其余两脚，也没有给出充电输入连接。\",\n      \"recommendation\": \"按实际充电模块的连接器针表核对四脚，确认两个 VBAT 脚是否应并接，并在完整原理图和网表中明确充电输入与回流路径。使用限流电源验证充电电流及终止行为后放板。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P2\",\n      \"target\": \"VSYS\",\n      \"evidence\": \"VSYS 同接 D1.1、U1.18、U2.1、U_AMP.4、U_AMP.7 及背光电阻 R7.1，D1.2 接 VBAT_SW。卷宗未给出 U1.18 的供电属性、D1 的极性映射或负载预算。\",\n      \"recommendation\": \"按 U1 模块规格和 D1 封装图核对供电方向。分别验证电池供电、U1 外部供电和关机状态下的 VSYS 电压及反灌电流，并在低电池电压下叠加音频峰值和背光满载，测量 VSYS 与 V_PERIPH 的最低电压。\"\n    },\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P2\",\n      \"target\": \"U3\",\n      \"evidence\": \"U3 为 SN74LVC245ADWR，U3.1 与 U3.20 同接 V_PERIPH。U1 的 LCD 和 I²S 时钟信号接 U3 输入侧，输出侧接 J_LCD 与 U_MIC。卷宗中 GND 连接被截断，未显示 U3.19 的实际归属。\",\n      \"recommendation\": \"在完整网表中确认 U3.19 的使能状态，并用 U1 的最差输出高电平对照 U3 在实际供电范围内的输入高电平门限。若裕量不足，改用输入门限与 U1 电平兼容的缓冲器，并复核上电期间的输出状态。\"\n    },\n    {\n      \"category\": \"PIN_STRAPPING\",\n      \"severity\": \"P2\",\n      \"target\": \"U1\",\n      \"evidence\": \"U1.11、U1.12、U1.13 分别接 KEY_AUX、KEY_PWR、KEY_TALK，各经 100 kΩ 上拉至 ESP_3V3。U1 还连接带外部偏置的 LCD 和功放控制信号。卷宗仅列模块针号，未提供对应 GPIO 或启动采样要求。\",\n      \"recommendation\": \"将模块针号映射到实际 GPIO，逐项核对绑带脚在复位采样窗口内的电平。覆盖按键按下时的冷启动和复位场景。若按键或外部偏置改变启动模式，调整引脚分配或偏置网络。\"\n    },\n    {\n      \"category\": \"AUDIO_RF_LAYOUT\",\n      \"severity\": \"P2\",\n      \"target\": \"U_MIC\",\n      \"evidence\": \"唯一的 NPTH 位于 (8.50, 42.00) mm，尺寸为 3.00×3.00 mm，与 U_MIC 的放置坐标相同。G4_NPTH_CLEARANCE 通过，卷宗未给出实际模块的声孔位置。\",\n      \"recommendation\": \"按实装麦克风的声孔位置、朝向及外壳进声口叠图核对。若该孔承担进声功能，确保孔、声口和密封件对齐，并在装壳样机上验证收音。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P2\",\n      \"target\": \"BOARD\",\n      \"evidence\": \"G1_SILK_OVER_PAD 报告 17 处重叠，最小间距为 0.0 mm。C1、R3、R6、R7 的位号分别覆盖 C2.1、R4.1、C5.1、R8.1 的阻焊开窗，其余告警涉及 U2、R3、D1、C4、SW2、SW3、SW4 附近的封装丝印。\",\n      \"recommendation\": \"将四个位号移出阻焊开窗，修剪其余冲突的封装丝印并保留可辨识的极性及方向标记。重新导出 Gerber，按板厂丝印至阻焊开窗的最小间距复查，关闭全部 17 处告警。\"\n    },\n    {\n      \"category\": \"BOM_SUPPLY\",\n      \"severity\": \"INFO\",\n      \"target\": \"BOARD\",\n      \"evidence\": \"G5_BOM_LCSC 通过且无告警。卷宗中的物料字段混用完整料号和阻容标称值，未列出库存、交期或替代料。\",\n      \"recommendation\": \"下单前按实装 BOM 核对制造商料号、封装、关键电气规格及可采购数量，优先关闭 J_LCD、U_MIC 与 U_CHG 的接口和料号对应问题。\"\n    }\n  ]\n}",
+  "sandbox_isolated": true
+}

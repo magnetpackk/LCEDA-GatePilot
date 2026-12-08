@@ -1,0 +1,6 @@
+{
+  "schema_version": "review_finding_v1",
+  "verdict": "PASS",
+  "summary": "卷宗所列电源网络、使能偏置及输入输出电容连接未见异常。卷宗未提供走线尺寸、丝印与阻焊间距或实时库存，本结论不涵盖这些项目。",
+  "findings": []
+}

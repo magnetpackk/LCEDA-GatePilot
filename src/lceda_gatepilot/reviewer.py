@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
@@ -444,19 +445,30 @@ def run_vendor_benchmark(
     run_dir = root / "runs" / rid
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    # 采集统一环境版本锁定数据
+    # 采集统一环境版本锁定数据与 Git commit（若处于 Git 仓库中）
     bridge = EdaBridge()
     cli_ver = bridge.get_help_header().get("header", "UNKNOWN") if bridge.exe_path else "NOT_INSTALLED"
+    git_commit = "UNKNOWN"
+    try:
+        gp = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5)
+        if gp.returncode == 0 and gp.stdout.strip():
+            git_commit = gp.stdout.strip()
+    except OSError:
+        pass
 
     # 预先解析全部案例并锁定统一 dossier 哈希
-    prepared_cases: list[tuple[str, ProjectSnapshot, DfmReport, str, str, dict[str, Any]]] = []
+    prepared_cases: list[tuple[str, str, ProjectSnapshot, DfmReport, str, str, dict[str, Any]]] = []
     for cdir in case_dirs:
+        try:
+            rel_case = cdir.resolve().relative_to(Path.cwd().resolve()).as_posix()
+        except ValueError:
+            rel_case = cdir.as_posix()
         snap = parse_eprj3_project(cdir)
         rep = run_dfm_checks(snap)
         dossier_text, dossier_hash = build_dossier(snap, dfm_report=rep, blind=blind)
         exp_path = cdir / "expected.json"
         expected = json.loads(exp_path.read_text(encoding="utf-8")) if exp_path.is_file() else {}
-        prepared_cases.append((cdir.name, snap, rep, dossier_text, dossier_hash, expected))
+        prepared_cases.append((cdir.name, rel_case, snap, rep, dossier_text, dossier_hash, expected))
 
     def _run_one_vendor(sp: ProviderSpec) -> dict[str, Any]:
         vendor_total_attempts = 0
@@ -464,7 +476,7 @@ def run_vendor_benchmark(
         vendor_cases_passed = 0
         latencies: list[int] = []
 
-        for case_id, snap, _, dossier_text, dossier_hash, expected in prepared_cases:
+        for case_id, rel_case, snap, _, dossier_text, dossier_hash, expected in prepared_cases:
             case_all_ok = True
             for att in range(1, attempts + 1):
                 vendor_total_attempts += 1
@@ -482,22 +494,34 @@ def run_vendor_benchmark(
                 if vr.latency_ms > 0:
                     latencies.append(vr.latency_ms)
 
+                cmd_parts = [
+                    "gatepilot bench",
+                    f"--cases {rel_case}",
+                    f"--vendors {sp.vendor_id}",
+                    f"--timeout {int(sp.timeout_s)}",
+                ]
+                if blind:
+                    cmd_parts.append("--blind")
+
                 manifest = {
                     "run_id": rid,
+                    "git_commit": git_commit,
                     "gatepilot_version": __version__,
                     "schema_version": SCHEMA_VERSION,
                     "python_version": sys.version.split()[0],
                     "eda_cli_version": cli_ver,
                     "blind_mode": blind,
+                    "timeout_s": sp.timeout_s,
                     "vendor_id": sp.vendor_id,
                     "protocol": sp.protocol,
                     "requested_model": sp.model,
                     "returned_model": vr.returned_model,
                     "case_id": case_id,
+                    "case_path": rel_case,
                     "attempt": att,
                     "project_tree_sha256": snap.project_tree_sha256,
                     "dossier_sha256": dossier_hash,
-                    "command_repro": f"gatepilot bench --cases {case_id} --vendors {sp.vendor_id} {'--blind' if blind else ''}".strip(),
+                    "command_repro": " ".join(cmd_parts),
                     "status": vr.status,
                     "parse_mode": vr.parse_mode,
                     "verdict": vr.verdict,
@@ -537,10 +561,22 @@ def run_vendor_benchmark(
     qualified_vendors = sum(1 for r in summary_rows if r["vendor_qualified"])
     summary_payload = {
         "run_id": rid,
+        "git_commit": git_commit,
         "gatepilot_version": __version__,
         "eda_cli_version": cli_ver,
         "blind_mode": blind,
+        "timeout_s": max((sp.timeout_s for sp in specs), default=0.0),
         "cases": [c[0] for c in prepared_cases],
+        "cases_meta": [
+            {
+                "case_id": cid,
+                "case_path": rel_p,
+                "project_tree_sha256": snap.project_tree_sha256,
+                "dossier_sha256": dhash,
+                "expected": exp,
+            }
+            for cid, rel_p, snap, _, _, dhash, exp in prepared_cases
+        ],
         "configured_vendors": len(specs),
         "qualified_vendors": qualified_vendors,
         "rows": summary_rows,
@@ -550,9 +586,10 @@ def run_vendor_benchmark(
     md_lines = [
         f"# Multi-Vendor Hardware Review Benchmark (`{rid}`)",
         "",
-        f"- **LCEDA-GatePilot Version**: `{__version__}`",
+        f"- **LCEDA-GatePilot Version**: `{__version__}` (`git:{git_commit}`)",
         f"- **JLCEDA Pro CLI**: `{cli_ver}`",
-        f"- **Cases Tested ({len(prepared_cases)})**: {', '.join(f'`{c[0]}`' for c in prepared_cases)}",
+        f"- **Blind Mode**: `{blind}` | **Timeout**: `{max((sp.timeout_s for sp in specs), default=0)}s`",
+        f"- **Cases Tested ({len(prepared_cases)})**: {', '.join(f'`{c[0]}` (`{c[5][:12]}...`)' for c in prepared_cases)}",
         f"- **Qualified Vendors (Same Version & Test Suite)**: **{qualified_vendors} / {len(specs)}**",
         "",
         "| Vendor ID | Protocol | Model | Cases Passed | Attempts Passed | Avg Latency | Qualified |",

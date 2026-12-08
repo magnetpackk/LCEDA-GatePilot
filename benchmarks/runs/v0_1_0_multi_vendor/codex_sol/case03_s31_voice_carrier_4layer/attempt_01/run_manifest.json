@@ -1,0 +1,28 @@
+{
+  "run_id": "v0_1_0_multi_vendor",
+  "gatepilot_version": "0.1.0",
+  "schema_version": "review_finding_v1",
+  "python_version": "3.12.10",
+  "eda_cli_version": "JLCEDA Pro 4.1.126.e878aa07",
+  "blind_mode": false,
+  "vendor_id": "codex_sol",
+  "protocol": "local_codex",
+  "requested_model": "gpt-6.2-sol",
+  "returned_model": "gpt-6.2-sol",
+  "case_id": "case03_s31_voice_carrier_4layer",
+  "attempt": 1,
+  "project_tree_sha256": "2965ec6a1240a9194f4016d820ae4f70820d4e420fbccebf747976d6b78de325",
+  "dossier_sha256": "0f1a890c1bf10e5f2aff863c8f9fdb3b9981bd98752b235b7af8916efae9bfa1",
+  "command_repro": "gatepilot bench --cases case03_s31_voice_carrier_4layer --vendors codex_sol",
+  "status": "OK",
+  "parse_mode": "strict",
+  "verdict": "BLOCK",
+  "hallucination_count": 0,
+  "assertion_passed": false,
+  "assertion_notes": [
+    "verdict=BLOCK 不在期望 ['PASS', 'CONDITIONAL_PASS']"
+  ],
+  "latency_ms": 61718,
+  "sandbox_isolated": true,
+  "error_message": ""
+}

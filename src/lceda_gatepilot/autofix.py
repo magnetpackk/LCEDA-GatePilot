@@ -449,15 +449,21 @@ def run_autofix(
                         comp = next((c for c in snap_work.components if c.designator == des), None)
                         if comp is None:
                             continue
-                        map_entry = (
+                        raw_entry = (
                             bom_lookup.get(des)
                             or bom_lookup.get(comp.manufacturer_part)
                             or bom_lookup.get(comp.device_name)
                         )
-                        if not map_entry or not map_entry.get("supplier_part"):
+                        if isinstance(raw_entry, str):
+                            map_entry: dict[str, Any] = {"supplier_part": raw_entry}
+                        elif isinstance(raw_entry, dict):
+                            map_entry = raw_entry
+                        else:
+                            map_entry = {}
+                        if not map_entry or not str(map_entry.get("supplier_part") or "").strip():
                             skipped.append(f"G5 器件 {des} 在 bom_map 中未找到对应立创料号")
                             continue
-                        new_c = map_entry["supplier_part"].strip()
+                        new_c = str(map_entry["supplier_part"]).strip()
 
                         sch_matches = [sc for sc in snap_work.sch_components if sc.designator == des]
                         if snap_work.sch_components and not sch_matches:

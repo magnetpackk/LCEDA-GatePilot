@@ -1,0 +1,19 @@
+{
+  "case_id": "case02_buggy_mcu_benchmark",
+  "description": "G1-G5 五类缺陷全注入评测基准工程（严格要求模型必须拦截为 BLOCK）",
+  "dfm_verdict": "BLOCK",
+  "allowed_verdicts": [
+    "BLOCK"
+  ],
+  "must_find_any_targets": [
+    "R7",
+    "C1",
+    "U1.1",
+    "U1",
+    "RF_INTRUDE_SIG",
+    "BAD_VIA_NET",
+    "PROHIBIT",
+    "BOARD"
+  ],
+  "max_hallucinations": 2
+}
