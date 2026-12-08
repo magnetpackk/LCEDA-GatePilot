@@ -12,6 +12,7 @@ from .autofix import run_autofix
 from .dfm_engine import RuleProfile, run_dfm_checks
 from .eda_bridge import EdaBridge, EdaBridgeError
 from .eprj3_parser import parse_eprj3_project
+from .handoff import ALLOWED_TEMPLATES, generate_handoff
 from .llm_providers import VENDOR_PRESETS, spec_from_preset
 from .reviewer import run_multi_model_review, run_vendor_benchmark
 
@@ -254,6 +255,19 @@ def cmd_bench(args: argparse.Namespace) -> int:
     return 0 if summary.get("qualified_vendors", 0) > 0 else 1
 
 
+def cmd_handoff(args: argparse.Namespace) -> int:
+    proj_path = Path(args.project_dir)
+    res = generate_handoff(
+        project_dir=proj_path,
+        out_dir=args.out_dir,
+        mcu_designator=args.mcu,
+        template=args.template,
+        macro_prefix=args.prefix,
+    )
+    _print_json(res.to_dict())
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="gatepilot",
@@ -317,6 +331,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_bch.add_argument("--max-workers", type=int, default=2, help="厂商并发数")
     p_bch.add_argument("--timeout", type=float, default=240.0, help="单次调用超时秒数")
     p_bch.set_defaults(func=cmd_bench)
+
+    p_hnd = sub.add_parser("handoff", help="依据 PCB PAD_NET 真值生成零漂移 C 头文件与 100%% BOM 分步焊接清单")
+    p_hnd.add_argument("project_dir", help=".eprj3 工程目录")
+    p_hnd.add_argument("--out-dir", required=True, help="隔离输出目录（不得位于工程目录内部）")
+    p_hnd.add_argument("--mcu", default=None, help="指定 MCU 位号，默认按引脚库自动匹配")
+    p_hnd.add_argument("--template", default="esp-idf", choices=ALLOWED_TEMPLATES, help="固件引脚头文件模板")
+    p_hnd.add_argument("--prefix", default="BOARD", help="C 宏定义统一前缀")
+    p_hnd.set_defaults(func=cmd_handoff)
 
     return parser
 

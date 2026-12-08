@@ -1,0 +1,91 @@
+{
+  "profiles": [
+    {
+      "id": "ESP32-S31-Zero",
+      "match_keywords": ["ESP32-S31-ZERO", "S31-ZERO", "ESP32-S31"],
+      "family": "esp32",
+      "default_template": "esp-idf",
+      "pins": {
+        "1": {"gpio": "58", "role": "GPIO", "default_fn": "TXD0", "note": "原 TXD0；须保持 USB Serial/JTAG，避免 UART0 冲突"},
+        "2": {"gpio": "59", "role": "GPIO", "default_fn": "RXD0", "note": "原 RXD0；用作普通 GPIO 时须禁用 UART0 默认占用"},
+        "3": {"gpio": "51", "role": "GPIO", "default_fn": "GPIO51", "note": ""},
+        "4": {"gpio": "50", "role": "GPIO", "default_fn": "GPIO50", "note": ""},
+        "5": {"gpio": "49", "role": "GPIO", "default_fn": "ADC1_CH7", "note": "支持 ADC1_CH7（注意 ESP32-S31 仅支持 ADC_ATTEN_DB_0，约 0~2.0V）"},
+        "6": {"gpio": "48", "role": "GPIO", "default_fn": "GPIO48", "note": ""},
+        "7": {"gpio": "47", "role": "GPIO", "default_fn": "GPIO47", "note": ""},
+        "8": {"gpio": "46", "role": "GPIO", "default_fn": "GPIO46", "note": ""},
+        "9": {"gpio": "6", "role": "GPIO", "default_fn": "GPIO6", "note": ""},
+        "10": {"gpio": "5", "role": "GPIO", "default_fn": "GPIO5", "note": ""},
+        "11": {"gpio": "4", "role": "GPIO", "default_fn": "GPIO4", "note": ""},
+        "12": {"gpio": "3", "role": "GPIO", "default_fn": "GPIO3", "note": ""},
+        "13": {"gpio": "2", "role": "GPIO", "default_fn": "GPIO2", "note": ""},
+        "14": {"gpio": "1", "role": "GPIO", "default_fn": "GPIO1", "note": ""},
+        "15": {"gpio": "0", "role": "GPIO", "default_fn": "LP_GPIO0/Strapping", "note": "Strapping & LP_GPIO0；上电瞬间外设须加下拉并用 rtc_gpio_hold 锁态"},
+        "16": {"gpio": "", "role": "POWER", "default_fn": "3V3", "note": "核心板 3.3V 输出/供电轨"},
+        "17": {"gpio": "", "role": "GND", "default_fn": "GND", "note": "地线参考"},
+        "18": {"gpio": "", "role": "POWER", "default_fn": "5V/VSYS", "note": "5V / VSYS 电源输入"}
+      }
+    },
+    {
+      "id": "ESP32-S3-DevKitC",
+      "match_keywords": ["ESP32-S3-DEVKIT", "ESP32-S3-WROOM", "ESP32-S3"],
+      "family": "esp32",
+      "default_template": "esp-idf",
+      "pins": {
+        "1": {"gpio": "", "role": "POWER", "default_fn": "3V3", "note": "3.3V"},
+        "2": {"gpio": "", "role": "CONTROL", "default_fn": "EN", "note": "CHIP_PU 复位使能"},
+        "3": {"gpio": "4", "role": "GPIO", "default_fn": "GPIO4", "note": "ADC1_CH3"},
+        "4": {"gpio": "5", "role": "GPIO", "default_fn": "GPIO5", "note": "ADC1_CH4"},
+        "5": {"gpio": "6", "role": "GPIO", "default_fn": "GPIO6", "note": "ADC1_CH5"},
+        "6": {"gpio": "7", "role": "GPIO", "default_fn": "GPIO7", "note": "ADC1_CH6"},
+        "7": {"gpio": "15", "role": "GPIO", "default_fn": "GPIO15", "note": ""},
+        "8": {"gpio": "16", "role": "GPIO", "default_fn": "GPIO16", "note": ""},
+        "9": {"gpio": "17", "role": "GPIO", "default_fn": "GPIO17", "note": ""},
+        "10": {"gpio": "18", "role": "GPIO", "default_fn": "GPIO18", "note": ""},
+        "11": {"gpio": "8", "role": "GPIO", "default_fn": "GPIO8", "note": ""},
+        "12": {"gpio": "3", "role": "GPIO", "default_fn": "GPIO3", "note": "Strapping"},
+        "13": {"gpio": "46", "role": "GPIO", "default_fn": "GPIO46", "note": "Strapping (Input only/boot)"},
+        "14": {"gpio": "9", "role": "GPIO", "default_fn": "GPIO9", "note": ""},
+        "15": {"gpio": "10", "role": "GPIO", "default_fn": "GPIO10", "note": ""},
+        "16": {"gpio": "11", "role": "GPIO", "default_fn": "GPIO11", "note": ""},
+        "17": {"gpio": "12", "role": "GPIO", "default_fn": "GPIO12", "note": ""},
+        "18": {"gpio": "13", "role": "GPIO", "default_fn": "GPIO13", "note": ""},
+        "19": {"gpio": "14", "role": "GPIO", "default_fn": "GPIO14", "note": ""},
+        "20": {"gpio": "", "role": "POWER", "default_fn": "5V", "note": "5V"},
+        "21": {"gpio": "", "role": "GND", "default_fn": "GND", "note": "GND"}
+      }
+    },
+    {
+      "id": "STM32F103C8T6",
+      "match_keywords": ["STM32F103C8", "STM32F103", "STM32"],
+      "family": "stm32",
+      "default_template": "stm32-hal",
+      "pins": {
+        "10": {"gpio": "PA0", "role": "GPIO", "default_fn": "PA0/WKUP", "note": "ADC1_IN0"},
+        "11": {"gpio": "PA1", "role": "GPIO", "default_fn": "PA1", "note": "ADC1_IN1"},
+        "12": {"gpio": "PA2", "role": "GPIO", "default_fn": "PA2/USART2_TX", "note": ""},
+        "13": {"gpio": "PA3", "role": "GPIO", "default_fn": "PA3/USART2_RX", "note": ""},
+        "14": {"gpio": "PA4", "role": "GPIO", "default_fn": "PA4/SPI1_NSS", "note": ""},
+        "15": {"gpio": "PA5", "role": "GPIO", "default_fn": "PA5/SPI1_SCK", "note": ""},
+        "16": {"gpio": "PA6", "role": "GPIO", "default_fn": "PA6/SPI1_MISO", "note": ""},
+        "17": {"gpio": "PA7", "role": "GPIO", "default_fn": "PA7/SPI1_MOSI", "note": ""},
+        "18": {"gpio": "PB0", "role": "GPIO", "default_fn": "PB0", "note": ""},
+        "19": {"gpio": "PB1", "role": "GPIO", "default_fn": "PB1", "note": ""},
+        "21": {"gpio": "PB10", "role": "GPIO", "default_fn": "PB10/I2C2_SCL", "note": ""},
+        "22": {"gpio": "PB11", "role": "GPIO", "default_fn": "PB11/I2C2_SDA", "note": ""},
+        "30": {"gpio": "PA9", "role": "GPIO", "default_fn": "PA9/USART1_TX", "note": ""},
+        "31": {"gpio": "PA10", "role": "GPIO", "default_fn": "PA10/USART1_RX", "note": ""},
+        "32": {"gpio": "PA11", "role": "GPIO", "default_fn": "PA11/USB_DM", "note": ""},
+        "33": {"gpio": "PA12", "role": "GPIO", "default_fn": "PA12/USB_DP", "note": ""},
+        "34": {"gpio": "PA13", "role": "GPIO", "default_fn": "PA13/SWDIO", "note": "SWD 调试口"},
+        "37": {"gpio": "PA14", "role": "GPIO", "default_fn": "PA14/SWCLK", "note": "SWD 调试口"},
+        "42": {"gpio": "PB6", "role": "GPIO", "default_fn": "PB6/I2C1_SCL", "note": ""},
+        "43": {"gpio": "PB7", "role": "GPIO", "default_fn": "PB7/I2C1_SDA", "note": ""},
+        "45": {"gpio": "PB8", "role": "GPIO", "default_fn": "PB8", "note": ""},
+        "46": {"gpio": "PB9", "role": "GPIO", "default_fn": "PB9", "note": ""},
+        "23": {"gpio": "", "role": "GND", "default_fn": "VSS", "note": "GND"},
+        "24": {"gpio": "", "role": "POWER", "default_fn": "VDD", "note": "3.3V"}
+      }
+    }
+  ]
+}
