@@ -67,7 +67,10 @@ class EdaBridge:
     """Cross-platform wrapper around JLCEDA Pro desktop CLI."""
 
     def __init__(self, exe_path: str | Path | None = None, timeout_s: float = 30.0) -> None:
-        self.exe_path = self.discover_executable(exe_path)
+        self.explicit_exe = Path(exe_path) if exe_path else None
+        if self.explicit_exe is not None and not self.explicit_exe.is_file():
+            raise EdaBridgeError(f"显式指定的嘉立创 EDA 可执行文件不存在：{self.explicit_exe}")
+        self.exe_path = self.explicit_exe if self.explicit_exe is not None else self.discover_executable(None)
         self.timeout_s = timeout_s
 
     @staticmethod
@@ -99,34 +102,44 @@ class EdaBridge:
 
     def run_raw(self, args: list[str], expect_json: bool = True, timeout_s: float | None = None) -> CliCommandResult:
         exe = self._require_exe()
+        effective_timeout = timeout_s if timeout_s is not None else self.timeout_s
         argv = [str(exe), *args]
         try:
             proc = subprocess.run(
                 argv,
                 capture_output=True,
-                timeout=timeout_s or self.timeout_s,
+                timeout=effective_timeout,
             )
         except subprocess.TimeoutExpired as exc:
-            raise EdaBridgeError(f"CLI 命令执行超时 ({self.timeout_s}s): {' '.join(args)}") from exc
+            raise EdaBridgeError(f"CLI 命令执行超时 ({effective_timeout}s): {' '.join(args)}") from exc
         except OSError as exc:
             raise EdaBridgeError(f"无法启动 CLI: {exc}") from exc
 
         try:
-            stdout = proc.stdout.decode("utf-8")
-            stderr = proc.stderr.decode("utf-8")
+            stdout = proc.stdout.decode("utf-8-sig")
         except UnicodeDecodeError as exc:
             raise EdaBridgeError(
-                f"CLI 输出非合法 UTF-8 编码（已拒绝静默替换以免破坏 JSON）：{exc}"
+                f"CLI stdout 非合法 UTF-8 编码（已拒绝静默替换以免破坏 JSON）：{exc}"
             ) from exc
+        stderr = proc.stderr.decode("utf-8", errors="replace")
 
         envelope: dict[str, Any] | None = None
         if expect_json:
             stripped = stdout.strip()
+            json_line = ""
             if stripped.startswith("{"):
+                json_line = stripped
+            else:
+                for line in reversed(stripped.splitlines()):
+                    s = line.strip()
+                    if s.startswith("{") and s.endswith("}"):
+                        json_line = s
+                        break
+            if json_line:
                 try:
-                    envelope = json.loads(stripped)
+                    envelope = json.loads(json_line)
                 except json.JSONDecodeError as exc:
-                    raise EdaBridgeError(f"CLI 返回非法的 JSON envelope: {exc}\n原文: {stripped[:300]}") from exc
+                    raise EdaBridgeError(f"CLI 返回非法的 JSON envelope: {exc}\n原文: {json_line[:300]}") from exc
         return CliCommandResult(
             argv=argv,
             returncode=proc.returncode,
@@ -150,8 +163,8 @@ class EdaBridge:
 
     def doctor(self) -> dict[str, Any]:
         res = self.run_raw(["doctor"], expect_json=True)
-        if not res.envelope:
-            raise EdaBridgeError(f"doctor 未返回 JSON：{res.stdout or res.stderr}")
+        if not res.ok or not res.envelope:
+            raise EdaBridgeError(f"doctor 调用失败 (rc={res.returncode})：{res.envelope or res.stdout or res.stderr}")
         return res.envelope
 
     def query_doc(self, namespace: str, class_name: str | None = None, search: str | None = None) -> dict[str, Any]:
@@ -163,8 +176,8 @@ class EdaBridge:
         elif search:
             args.extend(["--search", search])
         res = self.run_raw(args, expect_json=True)
-        if not res.envelope:
-            raise EdaBridgeError(f"doc {namespace} 未返回 JSON：{res.stdout or res.stderr}")
+        if not res.ok or not res.envelope:
+            raise EdaBridgeError(f"doc {namespace} 调用失败 (rc={res.returncode})：{res.envelope or res.stdout or res.stderr}")
         return res.envelope
 
     def validate_file(
@@ -184,8 +197,10 @@ class EdaBridge:
         inp = val.get("input") if isinstance(val.get("input"), dict) else {}
         problems = val.get("problems") if isinstance(val.get("problems"), list) else []
         ok = bool(env.get("ok")) and bool(val.get("ok")) and res.returncode == 0
-        errors = int(summary.get("errors", 0 if ok else len(problems)))
-        warnings = int(summary.get("warnings", 0))
+        raw_err = summary.get("errors")
+        errors = int(raw_err) if raw_err is not None else (0 if ok else max(1, len(problems)))
+        raw_warn = summary.get("warnings")
+        warnings = int(raw_warn) if raw_warn is not None else 0
         return ValidationReport(
             file_path=fp.as_posix(),
             ok=ok and errors == 0,
@@ -194,7 +209,7 @@ class EdaBridge:
             problems=problems,
             bom=bool(inp.get("bom", False)),
             crlf=bool(inp.get("crlf", False)),
-            records=int(inp.get("records", 0)),
+            records=int(inp.get("records", 0) or 0),
             raw_envelope=env,
         )
 
@@ -252,9 +267,13 @@ class SessionContext:
 
     def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         if self.session_id:
+            closed = False
             try:
-                self.bridge.run_raw(["session", "close", "--session-id", self.session_id, "--destroy"], expect_json=True)
+                res = self.bridge.run_raw(["session", "close", "--session-id", self.session_id, "--destroy"], expect_json=True)
+                closed = res.ok
             except EdaBridgeError:
+                closed = False
+            if not closed:
                 try:
                     self.bridge.run_raw(["session", "abort", "--session-id", self.session_id], expect_json=True)
                 except EdaBridgeError:

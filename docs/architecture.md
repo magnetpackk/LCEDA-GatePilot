@@ -17,7 +17,7 @@
 ### 1.2 单位约定与 2D 刚体坐标变换（`v4.1.126` 实测锁定）
 - **文件数值单位**：
   - `PCB`、`FOOTPRINT` 中的 `COMPONENT`、`PAD`、`VIA`、`LINE`、`STRING`、`REGION`、`POUR` 等默认采用 **`mil`**（`1 mil = 0.0254 mm`），不受 `CANVAS.unit` 显示配置影响；
-  - **`POURED.pourFill[].path` 例外**：实测单位直接为 **`mm`**，解析时需独立按 `mm` 读取；
+  - **`POURED.pourFill[].path` 实测例外（v4.1.126）**：单位实际为 **`10 mil`**（`0.254 mm`），且 `path[0]` 为铜区外环、`path[1:]` 为挖空内洞（按带洞多边形解析）；
   - `SCH_PAGE`、`SYMBOL` 采用 **`10 mil`**（`0.254 mm`）。
 - **封装绑定与 `PAD_NET` 映射**：
   - 实例由 PCB 作用域内 `COMPONENT` 与对应 `ATTR(parentId == comp.id, key == "Footprint")` 指向封装 `FOOTPRINT` UUID，并读取 `ATTR(key == "Designator")` 得到显示位号及其坐标/层号（`layerId=3/4`）。

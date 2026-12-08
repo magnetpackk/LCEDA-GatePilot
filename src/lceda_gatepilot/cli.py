@@ -8,12 +8,60 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .autofix import run_autofix
+from .dfm_engine import RuleProfile, run_dfm_checks
 from .eda_bridge import EdaBridge, EdaBridgeError
 from .eprj3_parser import parse_eprj3_project
 
 
 def _print_json(data: object) -> None:
     print(json.dumps(data, ensure_ascii=False, indent=2))
+
+
+def _ensure_safe_output_file(out_file: Path, project_dir: Path) -> None:
+    rp = out_file.resolve()
+    pd = project_dir.resolve()
+    if rp.is_relative_to(pd):
+        raise ValueError(f"输出报告文件 ({rp}) 不得写入原工程目录 ({pd}) 内部")
+
+
+def _load_rule_profile(args: argparse.Namespace) -> RuleProfile:
+    if not getattr(args, "profile", None):
+        return RuleProfile()
+    raw = json.loads(Path(args.profile).read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError("RuleProfile JSON 顶层必须为对象")
+    allowed = {
+        "name",
+        "default_solder_mask_exp_mm",
+        "silk_tangency_tol_mm",
+        "via_to_mask_block_mm",
+        "via_to_mask_warn_mm",
+        "npth_copper_block_mm",
+        "npth_copper_warn_mm",
+        "rf_keepout_ignore_nets",
+        "rf_keepout_ignore_components",
+        "bom_allow_missing_prefixes",
+        "bom_allow_missing_keywords",
+    }
+    unknown = set(raw) - allowed
+    if unknown:
+        raise ValueError(f"RuleProfile 包含未知配置字段：{sorted(unknown)}")
+    prof = RuleProfile(
+        name=str(raw.get("name", "custom_profile")),
+        default_solder_mask_exp_mm=float(raw.get("default_solder_mask_exp_mm", 0.0508)),
+        silk_tangency_tol_mm=float(raw.get("silk_tangency_tol_mm", 0.005)),
+        via_to_mask_block_mm=float(raw.get("via_to_mask_block_mm", 0.08)),
+        via_to_mask_warn_mm=float(raw.get("via_to_mask_warn_mm", 0.12)),
+        npth_copper_block_mm=float(raw.get("npth_copper_block_mm", 0.20)),
+        npth_copper_warn_mm=float(raw.get("npth_copper_warn_mm", 0.25)),
+        rf_keepout_ignore_nets=tuple(raw.get("rf_keepout_ignore_nets", ())),
+        rf_keepout_ignore_components=tuple(raw.get("rf_keepout_ignore_components", ())),
+        bom_allow_missing_prefixes=tuple(raw.get("bom_allow_missing_prefixes", RuleProfile.bom_allow_missing_prefixes)),
+        bom_allow_missing_keywords=tuple(raw.get("bom_allow_missing_keywords", RuleProfile.bom_allow_missing_keywords)),
+    )
+    prof.validate()
+    return prof
 
 
 def cmd_doctor(args: argparse.Namespace) -> int:
@@ -26,35 +74,24 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         result["ok"] = False
         result["error"] = "未找到嘉立创 EDA 专业版可执行文件 (lceda-pro / easyeda-pro)"
         _print_json(result)
-        return 1
-    try:
-        help_info = bridge.get_help_header()
-        doc_info = bridge.doctor()
-        result.update({"ok": True, "cli_help": help_info, "doctor": doc_info})
-        _print_json(result)
-        return 0
-    except EdaBridgeError as exc:
-        result.update({"ok": False, "error": str(exc)})
-        _print_json(result)
-        return 1
+        return 3
+    help_info = bridge.get_help_header()
+    doc_info = bridge.doctor()
+    result.update({"ok": True, "cli_help": help_info, "doctor": doc_info})
+    _print_json(result)
+    return 0
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
     bridge = EdaBridge(exe_path=args.eda_exe)
     target = Path(args.project_dir)
     if not target.exists():
-        print(f"路径不存在：{target}", file=sys.stderr)
-        return 2
-    try:
-        reports = (
-            [bridge.validate_file(target, lenient=args.lenient)]
-            if target.is_file()
-            else bridge.validate_project(target, lenient=args.lenient)
-        )
-    except EdaBridgeError as exc:
-        print(f"CLI 校验失败：{exc}", file=sys.stderr)
-        return 2
-
+        raise FileNotFoundError(f"路径不存在：{target}")
+    reports = (
+        [bridge.validate_file(target, lenient=args.lenient)]
+        if target.is_file()
+        else bridge.validate_project(target, lenient=args.lenient)
+    )
     payload = {
         "ok": all(r.ok for r in reports) and len(reports) > 0,
         "files_checked": len(reports),
@@ -75,9 +112,11 @@ def cmd_validate(args: argparse.Namespace) -> int:
 
 
 def cmd_inspect(args: argparse.Namespace) -> int:
-    snap = parse_eprj3_project(args.project_dir)
+    proj_path = Path(args.project_dir)
+    snap = parse_eprj3_project(proj_path)
     if args.out:
         out_p = Path(args.out)
+        _ensure_safe_output_file(out_p, proj_path)
         out_p.parent.mkdir(parents=True, exist_ok=True)
         out_p.write_text(json.dumps(snap.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -95,11 +134,61 @@ def cmd_inspect(args: argparse.Namespace) -> int:
         "holes": len(snap.holes),
         "silk_items": len(snap.silk_items),
         "nets": len(snap.nets),
+        "unresolved_footprints": snap.unresolved_footprints,
+        "skipped_record_counts": snap.skipped_record_counts,
         "unknown_record_counts": snap.unknown_record_counts,
+        "parse_errors": snap.parse_errors,
         "replay_warnings": len(snap.replay_warnings),
         "replay_conflicts": len(snap.replay_conflicts),
     }
     _print_json(summary)
+    return 0
+
+
+def cmd_check(args: argparse.Namespace) -> int:
+    proj_path = Path(args.project_dir)
+    snap = parse_eprj3_project(proj_path)
+    prof = _load_rule_profile(args)
+    report = run_dfm_checks(snap, prof)
+    if args.out:
+        out_p = Path(args.out)
+        _ensure_safe_output_file(out_p, proj_path)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(json.dumps(report.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
+    _print_json(report.to_dict())
+    if report.verdict == "BLOCK":
+        return 1
+    if report.verdict == "INCOMPLETE":
+        return 2
+    return 0
+
+
+def cmd_fix(args: argparse.Namespace) -> int:
+    proj_path = Path(args.project_dir)
+    prof = _load_rule_profile(args)
+    if args.report:
+        _ensure_safe_output_file(Path(args.report), proj_path)
+    diff, _, _ = run_autofix(
+        project_dir=proj_path,
+        out_dir=args.out_dir,
+        profile=prof,
+        bom_map=args.bom_map,
+        allow_doc_layer_fallback=args.allow_doc_layer,
+        eda_exe=args.eda_exe,
+        run_cli_validate=not args.skip_cli_validate,
+        force_overwrite=args.force_overwrite,
+    )
+    if args.report:
+        rp = Path(args.report)
+        rp.parent.mkdir(parents=True, exist_ok=True)
+        rp.write_text(json.dumps(diff.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
+    _print_json(diff.to_dict())
+    if diff.validation_passed is False or not diff.electrical_invariant_ok or not diff.non_target_invariant_ok:
+        return 3
+    if diff.verdict_after == "BLOCK":
+        return 1
+    if diff.verdict_after == "INCOMPLETE":
+        return 2
     return 0
 
 
@@ -126,13 +215,39 @@ def build_parser() -> argparse.ArgumentParser:
     p_ins.add_argument("--out", default=None, help="导出完整 ProjectSnapshot JSON 文件路径")
     p_ins.set_defaults(func=cmd_inspect)
 
+    p_chk = sub.add_parser("check", help="运行 G1-G5 确定性扩展 DFM 门禁检查")
+    p_chk.add_argument("project_dir", help=".eprj3 工程目录")
+    p_chk.add_argument("--profile", default=None, help="可选 RuleProfile JSON 配置文件")
+    p_chk.add_argument("--out", default=None, help="导出 DFM 报告 JSON")
+    p_chk.set_defaults(func=cmd_check)
+
+    p_fix = sub.add_parser("fix", help="安全闭环改版修复至独立副本并输出回归对比")
+    p_fix.add_argument("project_dir", help="原 .eprj3 工程目录（只读）")
+    p_fix.add_argument("--out-dir", required=True, help="隔离输出目录")
+    p_fix.add_argument("--bom-map", default=None, help="立创 C 编号补全映射 JSON")
+    p_fix.add_argument("--profile", default=None, help="可选 RuleProfile JSON 配置文件")
+    p_fix.add_argument("--report", default=None, help="导出 RegressionDiff JSON 路径")
+    p_fix.add_argument("--allow-doc-layer", action="store_true", help="允许无安全空间时迁移丝印至 DOCUMENT(13)")
+    p_fix.add_argument("--force-overwrite", action="store_true", help="强制覆盖非空输出目录")
+    p_fix.add_argument("--skip-cli-validate", action="store_true", help="显式跳过 lceda-pro format validate 调用")
+    p_fix.set_defaults(func=cmd_fix)
+
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8")
+
     parser = build_parser()
     args = parser.parse_args(argv)
-    return int(args.func(args))
+    try:
+        return int(args.func(args))
+    except (ValueError, FileNotFoundError, RuntimeError, EdaBridgeError, json.JSONDecodeError) as exc:
+        _print_json({"ok": False, "error_type": type(exc).__name__, "error": str(exc)})
+        return 3
 
 
 if __name__ == "__main__":

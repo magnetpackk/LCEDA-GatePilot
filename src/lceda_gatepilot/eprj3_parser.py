@@ -14,6 +14,7 @@ from .models import (
     LayerInfo,
     PadInfo,
     PourInfo,
+    PourPolygon,
     ProjectSnapshot,
     RegionInfo,
     SchematicComponentSummary,
@@ -27,7 +28,6 @@ from .models import (
 MIL_TO_MM = 0.0254
 SCH_UNIT_TO_MM = 0.254  # 10 mil
 
-# 已知的 V3 记录类型白名单，其余记录计入 unknown_record_counts 以供门禁评估覆盖度
 KNOWN_V3_TYPES = {
     "DOCHEAD",
     "DELETE_DOC",
@@ -119,19 +119,45 @@ def transform_pcb_point(
     return bx_mil * MIL_TO_MM, by_mil * MIL_TO_MM
 
 
+def _sample_arc(sx: float, sy: float, ex: float, ey: float, sweep_deg: float, max_chord_err_mm: float = 0.005) -> list[tuple[float, float]]:
+    if abs(sweep_deg) < 1e-3:
+        return [(ex, ey)]
+    if abs(abs(sweep_deg) - 360.0) < 1e-2 or (abs(ex - sx) < 1e-9 and abs(ey - sy) < 1e-9):
+        return [(ex, ey)]
+    dx = ex - sx
+    dy = ey - sy
+    chord = math.hypot(dx, dy)
+    if chord < 1e-9:
+        return [(ex, ey)]
+    half = math.radians(sweep_deg) / 2.0
+    sin_half = math.sin(half)
+    if abs(sin_half) < 1e-6:
+        return [(ex, ey)]
+    r = abs(chord / (2.0 * sin_half))
+    # 根据最大弦高误差自适应加密段数（限制在 8..64 段）
+    steps = max(8, min(64, int(math.ceil(abs(math.radians(sweep_deg)) / (2.0 * math.acos(max(0.0, 1.0 - max_chord_err_mm / max(r, 0.1)))))))) if r > max_chord_err_mm else 12
+    h = chord / (2.0 * math.tan(half))
+    mx, my = (sx + ex) / 2.0, (sy + ey) / 2.0
+    ux, uy = dx / chord, dy / chord
+    cx = mx - h * uy
+    cy = my + h * ux
+    start_a = math.atan2(sy - cy, sx - cx)
+    out: list[tuple[float, float]] = []
+    for s in range(1, steps + 1):
+        a = start_a + math.radians(sweep_deg) * (s / steps)
+        out.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return out
+
+
 def decode_v3_path(path_tokens: Any, scale_to_mm: float) -> list[list[tuple[float, float]]]:
     """
     解码嘉立创 V3 path 语法为封闭多边形列表 (单位 mm)。
-    支持：
-    - [["R", x, y, w, h, rx, ry]] (带可选倒角矩形，V3 path 中 y 为上/下基点，w, -h 或 +h 按数值范围处理)
-    - [["CIRCLE", cx, cy, r]]
-    - [x0, y0, "L", x1, y1, ..., "ARC", sweep_deg, ex, ey, ...]
+    支持嵌套多环列表、矩形 ["R", x, y, w, h, rx?, angle?]、圆 ["CIRCLE", cx, cy, r] 以及 L/ARC。
     """
     if not isinstance(path_tokens, list) or not path_tokens:
         return []
 
     polygons: list[list[tuple[float, float]]] = []
-    # 检查嵌套列表写法 ([["R", ...]] 或 [["CIRCLE", ...]] 或 [[x0, y0, "L", ...]])
     if isinstance(path_tokens[0], list):
         for sub in path_tokens:
             polygons.extend(decode_v3_path(sub, scale_to_mm))
@@ -143,25 +169,25 @@ def decode_v3_path(path_tokens: Any, scale_to_mm: float) -> list[list[tuple[floa
         y = float(path_tokens[2]) * scale_to_mm
         w = float(path_tokens[3]) * scale_to_mm
         h = float(path_tokens[4]) * scale_to_mm
-        # 注意 REGION PROHIBIT 示例: ["R", 0, 2952.75, 866.14, 0, 0] 或 ["R", x, y, w, h, ...]
+        angle_deg = float(path_tokens[6]) if len(path_tokens) >= 7 and isinstance(path_tokens[6], (int, float)) else 0.0
         x1, x2 = sorted((x, x + w))
-        # V3 矩形第 4 项若为高度，部分图元以 (y - h) 或 (y + h) 存：PROHIBIT 矩形 y=2952.75(75mm) h=944.88?
-        # 实测检查：7e6fe4f2ffd20887 path=[["R", 0, 2952.7559, 944.8819, 866.1417, 0, 0]]
-        # 这里 path[1]=0, path[2]=2952.7559(75mm顶边!), path[3]=944.8819(24mm宽!), path[4]=866.1417(22mm高向下)!
-        # 因此 ["R", x_left, y_top, width, height, ...] 中若 y 处于正象限常见为 top-down (y 到 y - h)
-        # 为严谨起见，同时检查是否 y - h >= 0；更精准地从图元解析规范确认：R 是 (x, y_top, width, height) 即 y_bottom = y - h
-        y_top = y
-        y_bot = y - h
-        ya, yb = sorted((y_bot, y_top))
-        return [[(x1, ya), (x2, ya), (x2, yb), (x1, yb)]]
+        ya, yb = sorted((y - h, y))
+        pts = [(x1, ya), (x2, ya), (x2, yb), (x1, yb)]
+        if abs(angle_deg) > 1e-6:
+            cx, cy = (x1 + x2) / 2.0, (ya + yb) / 2.0
+            rad = math.radians(angle_deg)
+            ca, sa = math.cos(rad), math.sin(rad)
+            pts = [(cx + (px - cx) * ca - (py - cy) * sa, cy + (px - cx) * sa + (py - cy) * ca) for px, py in pts]
+        return [pts]
 
     if first == "CIRCLE" and len(path_tokens) >= 4:
         cx = float(path_tokens[1]) * scale_to_mm
         cy = float(path_tokens[2]) * scale_to_mm
-        r = abs(float(path_tokens[3])) * scale_to_mm
+        steps = 24
+        r = (abs(float(path_tokens[3])) * scale_to_mm) / math.cos(math.pi / steps)
         pts = [
-            (cx + r * math.cos(2.0 * math.pi * k / 24), cy + r * math.sin(2.0 * math.pi * k / 24))
-            for k in range(24)
+            (cx + r * math.cos(2.0 * math.pi * k / steps), cy + r * math.sin(2.0 * math.pi * k / steps))
+            for k in range(steps)
         ]
         return [pts]
 
@@ -172,17 +198,28 @@ def decode_v3_path(path_tokens: Any, scale_to_mm: float) -> list[list[tuple[floa
         while idx < len(path_tokens):
             tok = path_tokens[idx]
             if isinstance(tok, str):
-                mode = tok
+                mode = tok.upper()
                 idx += 1
                 if mode == "ARC" and idx + 2 < len(path_tokens):
                     sweep_deg = float(path_tokens[idx])
                     ex = float(path_tokens[idx + 1]) * scale_to_mm
                     ey = float(path_tokens[idx + 2]) * scale_to_mm
                     sx, sy = pts[-1]
-                    pts.extend(_sample_arc(sx, sy, ex, ey, sweep_deg, steps=12))
+                    pts.extend(_sample_arc(sx, sy, ex, ey, sweep_deg))
                     idx += 3
+                elif mode == "C" and idx + 5 < len(path_tokens):
+                    # 贝塞尔控制点：取终点作为保守直线段近似（消耗全部 6 个参数）
+                    pts.append((float(path_tokens[idx + 4]) * scale_to_mm, float(path_tokens[idx + 5]) * scale_to_mm))
+                    idx += 6
                 continue
-            if idx + 1 < len(path_tokens) and isinstance(path_tokens[idx + 1], (int, float)):
+            if mode == "ARC" and idx + 2 < len(path_tokens):
+                sweep_deg = float(path_tokens[idx])
+                ex = float(path_tokens[idx + 1]) * scale_to_mm
+                ey = float(path_tokens[idx + 2]) * scale_to_mm
+                sx, sy = pts[-1]
+                pts.extend(_sample_arc(sx, sy, ex, ey, sweep_deg))
+                idx += 3
+            elif idx + 1 < len(path_tokens) and isinstance(path_tokens[idx + 1], (int, float)):
                 pts.append((float(path_tokens[idx]) * scale_to_mm, float(path_tokens[idx + 1]) * scale_to_mm))
                 idx += 2
             else:
@@ -192,53 +229,34 @@ def decode_v3_path(path_tokens: Any, scale_to_mm: float) -> list[list[tuple[floa
     return polygons
 
 
-def _sample_arc(sx: float, sy: float, ex: float, ey: float, sweep_deg: float, steps: int = 12) -> list[tuple[float, float]]:
-    if abs(sweep_deg) < 1e-3 or (abs(ex - sx) < 1e-9 and abs(ey - sy) < 1e-9):
-        return [(ex, ey)]
-    dx = ex - sx
-    dy = ey - sy
-    chord = math.hypot(dx, dy)
-    half = math.radians(sweep_deg) / 2.0
-    sin_half = math.sin(half)
-    if abs(sin_half) < 1e-6:
-        return [(ex, ey)]
-    r = abs(chord / (2.0 * sin_half))
-    # 弦中点到圆心垂直距离
-    h = chord / (2.0 * math.tan(half))
-    mx, my = (sx + ex) / 2.0, (sy + ey) / 2.0
-    ux, uy = dx / chord, dy / chord
-    # 左法向量 (-uy, ux)
-    cx = mx - h * uy
-    cy = my + h * ux
-    start_a = math.atan2(sy - cy, sx - cx)
-    out: list[tuple[float, float]] = []
-    for s in range(1, steps + 1):
-        a = start_a + math.radians(sweep_deg) * (s / steps)
-        out.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-    return out
-
-
 def parse_v3_file(path: Path) -> list[V3DocScope]:
     """
-    严格按 DOCHEAD 分块隔离，执行 V3 最终一致性重放：
-    - 胜出键: (ticket, header_client, line_no)
-    - 检测同 ticket + 同 client 但载荷不一致的冲突并记录
-    - 识别 ""、空载荷删除及 DELETE_DOC.isDelete 恢复
+    解析 V3 日志文件为 DOCHEAD 物理片段，遵守 split("\n") 安全断行与 json 解析容错。
+    每个片段独立记录其 records、warnings、conflicts、parse_errors。
     """
     raw_bytes = path.read_bytes()
     text = raw_bytes.decode("utf-8-sig")
-    lines = text.splitlines()
+    lines = [ln.rstrip("\r") for ln in text.split("\n")]
     scopes: list[V3DocScope] = []
     cur_scope: V3DocScope | None = None
+    file_parse_errors: list[str] = []
 
     for line_no, raw_line in enumerate(lines, 1):
         stripped = raw_line.strip()
-        if not stripped or "||" not in stripped:
+        if not stripped:
+            continue
+        if "||" not in stripped:
+            file_parse_errors.append(f"{path.name}:{line_no} 缺少 V3 分隔符 '||'")
             continue
         left, right = stripped.split("||", 1)
         if right.endswith("|"):
             right = right[:-1]
-        meta = json.loads(left)
+        try:
+            meta = json.loads(left)
+        except json.JSONDecodeError as exc:
+            file_parse_errors.append(f"{path.name}:{line_no} 元数据 JSON 解析失败: {exc}")
+            continue
+
         rec_type = str(meta.get("type", ""))
         rec_id = canonical_id(meta.get("id", ""))
         ticket = int(meta.get("ticket", 0) or 0)
@@ -248,7 +266,11 @@ def parse_v3_file(path: Path) -> list[V3DocScope]:
             payload = None
             deleted = True
         else:
-            payload = json.loads(right)
+            try:
+                payload = json.loads(right)
+            except json.JSONDecodeError as exc:
+                file_parse_errors.append(f"{path.name}:{line_no} 载荷 JSON 解析失败: {exc}")
+                continue
 
         if rec_type == "DOCHEAD":
             hdr = payload if isinstance(payload, dict) else {}
@@ -263,16 +285,19 @@ def parse_v3_file(path: Path) -> list[V3DocScope]:
                 header_payload=hdr,
                 max_ticket=ticket,
             )
+            if file_parse_errors:
+                cur_scope.warnings.extend([f"PARSE_ERROR: {e}" for e in file_parse_errors])
+                file_parse_errors.clear()
             scopes.append(cur_scope)
             continue
 
         if cur_scope is None:
+            file_parse_errors.append(f"{path.name}:{line_no} 记录出现在首个 DOCHEAD 之前")
             continue
 
         cur_scope.end_line = line_no
         if ticket > cur_scope.max_ticket:
             cur_scope.max_ticket = ticket
-
         if rec_type not in KNOWN_V3_TYPES:
             cur_scope.unknown_types[rec_type] = cur_scope.unknown_types.get(rec_type, 0) + 1
 
@@ -288,41 +313,114 @@ def parse_v3_file(path: Path) -> list[V3DocScope]:
         )
         cur_scope.records.append(rec)
 
-        if rec_type == "DELETE_DOC":
-            if isinstance(payload, dict):
-                cur_scope.deleted_doc = bool(payload.get("isDelete", True))
-            else:
-                cur_scope.deleted_doc = True
-            continue
+    if file_parse_errors and scopes:
+        scopes[0].warnings.extend([f"PARSE_ERROR: {e}" for e in file_parse_errors])
 
-        key = (rec_type, rec_id)
-        prev = cur_scope.active_records.get(key)
-        if prev is None:
-            cur_scope.active_records[key] = rec
-        else:
-            if ticket > prev.ticket:
-                cur_scope.active_records[key] = rec
-            elif ticket == prev.ticket:
-                cur_scope.warnings.append(
-                    f"{path.name}:{line_no} 发现同票记录 {key} ticket={ticket} (prev@{prev.line_no})"
-                )
-                if prev.payload != rec.payload:
-                    cur_scope.conflicts.append(
-                        f"{path.name}:{line_no} 同票同client载荷冲突 {key} ticket={ticket}"
-                    )
-                cur_scope.active_records[key] = rec
-
+    # 在单片段上运行重放便于直接调用 parse_v3_file 的单测使用
     for scope in scopes:
-        # 移除逻辑删除记录并提取标题
-        cleaned: dict[tuple[str, str], V3Record] = {}
-        for k, r in scope.active_records.items():
-            if not r.deleted and r.payload is not None:
-                cleaned[k] = r
-                if k[0] == "META" and isinstance(r.payload, dict):
-                    scope.title = str(r.payload.get("title", scope.title))
-        scope.active_records = cleaned
+        _replay_records_into_scope(scope, [(scope.client, scope.records)], path.name)
 
     return scopes
+
+
+def _replay_records_into_scope(
+    target_scope: V3DocScope,
+    chunks: list[tuple[str, list[V3Record]]],
+    file_name: str,
+) -> None:
+    """按 (ticket, client 字典序较大, line_no) 规则合并重放记录与 DELETE_DOC。"""
+    winners: dict[tuple[str, str], tuple[int, str, int, V3Record]] = {}
+    del_doc_winner: tuple[int, str, int, bool] | None = None
+
+    for client_id, recs in chunks:
+        for rec in recs:
+            if rec.ticket > target_scope.max_ticket:
+                target_scope.max_ticket = rec.ticket
+            if rec.rec_type == "DELETE_DOC":
+                # 空载荷 DELETE_DOC 表示删除标记本身被删除 -> 恢复 (isDelete=False)
+                if rec.deleted or rec.payload is None:
+                    is_del = False
+                elif isinstance(rec.payload, dict):
+                    is_del = bool(rec.payload.get("isDelete", True))
+                else:
+                    is_del = True
+                rank = (rec.ticket, client_id, rec.line_no)
+                if del_doc_winner is None or rank > del_doc_winner[:3]:
+                    del_doc_winner = (rec.ticket, client_id, rec.line_no, is_del)
+                continue
+
+            key = (rec.rec_type, rec.rec_id)
+            rank = (rec.ticket, client_id, rec.line_no)
+            prev = winners.get(key)
+            if prev is None:
+                winners[key] = (rec.ticket, client_id, rec.line_no, rec)
+            else:
+                if (rec.ticket, client_id) > (prev[0], prev[1]):
+                    winners[key] = (rec.ticket, client_id, rec.line_no, rec)
+                elif rec.ticket == prev[0] and client_id == prev[1]:
+                    target_scope.warnings.append(
+                        f"{file_name}:{rec.line_no} 发现同票记录 {key} ticket={rec.ticket} (prev@{prev[2]})"
+                    )
+                    if prev[3].payload != rec.payload or prev[3].deleted != rec.deleted:
+                        target_scope.conflicts.append(
+                            f"{file_name}:{rec.line_no} 同票同client载荷冲突 {key} ticket={rec.ticket}"
+                        )
+                    if rec.line_no > prev[2]:
+                        winners[key] = (rec.ticket, client_id, rec.line_no, rec)
+                elif rec.ticket == prev[0]:
+                    target_scope.warnings.append(
+                        f"{file_name}:{rec.line_no} 发现同票不同client记录 {key} ticket={rec.ticket}"
+                    )
+
+    if del_doc_winner is not None:
+        target_scope.deleted_doc = del_doc_winner[3]
+
+    cleaned: dict[tuple[str, str], V3Record] = {}
+    for k, (_, _, _, r) in winners.items():
+        if not r.deleted and r.payload is not None:
+            cleaned[k] = r
+            if k[0] == "META" and isinstance(r.payload, dict):
+                target_scope.title = str(r.payload.get("title", target_scope.title))
+    target_scope.active_records = cleaned
+
+
+def merge_logical_scopes(scopes: list[V3DocScope], file_name: str) -> list[V3DocScope]:
+    """同一文件内若有相同 (docType, uuid) 的多个 DOCHEAD 分段，合并为一个逻辑文档再按 ticket 重放。"""
+    grouped: dict[tuple[str, str], list[V3DocScope]] = {}
+    order: list[tuple[str, str]] = []
+    for idx, sc in enumerate(scopes):
+        key = (sc.doc_type, sc.uuid or f"__no_uuid_{idx}")
+        if key not in grouped:
+            grouped[key] = []
+            order.append(key)
+        grouped[key].append(sc)
+
+    merged: list[V3DocScope] = []
+    for key in order:
+        group = grouped[key]
+        if len(group) == 1:
+            merged.append(group[0])
+            continue
+        last = group[-1]
+        comb = V3DocScope(
+            doc_index=last.doc_index,
+            doc_type=last.doc_type,
+            uuid=last.uuid,
+            title=last.title,
+            client=last.client,
+            start_line=group[0].start_line,
+            end_line=last.end_line,
+            header_payload=last.header_payload,
+            max_ticket=max(g.max_ticket for g in group),
+        )
+        for g in group:
+            comb.records.extend(g.records)
+            comb.warnings.extend(g.warnings)
+            for uk, uc in g.unknown_types.items():
+                comb.unknown_types[uk] = comb.unknown_types.get(uk, 0) + uc
+        _replay_records_into_scope(comb, [(g.client, g.records) for g in group], file_name)
+        merged.append(comb)
+    return merged
 
 
 def _hash_project_tree(project_dir: Path) -> str:
@@ -344,14 +442,18 @@ def _hash_project_tree(project_dir: Path) -> str:
     return h.hexdigest()
 
 
-def _parse_bool_attr(val: str | None) -> bool:
-    if not val:
+def _parse_bool_attr(val: str | None) -> bool | None:
+    if val is None:
+        return None
+    s = str(val).strip().lower()
+    if s in ("1", "true", "yes", "y", "是", "dnp"):
+        return True
+    if s in ("0", "false", "no", "n", "否"):
         return False
-    return val.strip().lower() in ("1", "true", "yes", "y", "是", "dnp")
+    return None
 
 
 def _extract_attr_map(scope: V3DocScope) -> dict[str, dict[str, tuple[str, Any, V3Record]]]:
-    """Return {parentId: {attrKey: (value_str, payload_dict, record)}}."""
     out: dict[str, dict[str, tuple[str, Any, V3Record]]] = {}
     for (rtype, _), rec in scope.active_records.items():
         if rtype != "ATTR" or not isinstance(rec.payload, dict):
@@ -363,6 +465,71 @@ def _extract_attr_map(scope: V3DocScope) -> dict[str, dict[str, tuple[str, Any, 
             val_str = "" if val is None else str(val)
             out.setdefault(str(pid), {})[str(key)] = (val_str, rec.payload, rec)
     return out
+
+
+def _resolve_device_and_attrs(
+    comp_attr: dict[str, tuple[str, Any, V3Record]],
+    inline: dict[str, Any],
+    device_attrs_by_uuid: dict[str, dict[str, str]],
+) -> tuple[str, str, str, str, str, str, bool, bool]:
+    """
+    对称解析原理图与 PCB 端器件元属性（优先级: ATTR > inline attrs > DEVICE.META.attributes）。
+    显式 ATTR/inline 的 False 能覆盖 DEVICE 默认 True。
+    """
+    dev_uuid = comp_attr.get("Device", ("", None, None))[0]
+    dev_name = ""
+    if "DeviceName" in inline and inline["DeviceName"]:
+        try:
+            dn = json.loads(inline["DeviceName"])
+            dev_name = str(dn.get("name", ""))
+            if not dev_uuid:
+                dev_uuid = str(dn.get("uuid", ""))
+        except Exception:
+            dev_name = str(inline["DeviceName"])
+
+    dev_def = device_attrs_by_uuid.get(dev_uuid, {})
+
+    def _pick(key: str) -> str:
+        if key in comp_attr and comp_attr[key][0] != "":
+            return comp_attr[key][0]
+        if inline.get(key) not in (None, ""):
+            return str(inline[key])
+        return dev_def.get(key, "")
+
+    sup_part = _pick("Supplier Part")
+    mfg_part = _pick("Manufacturer Part")
+    sup_name = _pick("Supplier")
+    val = _pick("Value") or _pick("Name")
+
+    # DNP / Exclude from BOM 按存在性优先级合并
+    dnp_val = None
+    for src_val in (
+        comp_attr.get("DNP", (None, None, None))[0],
+        inline.get("DNP"),
+        dev_def.get("DNP"),
+    ):
+        b = _parse_bool_attr(None if src_val is None else str(src_val))
+        if b is not None:
+            dnp_val = b
+            break
+
+    ex_bom = False
+    for k, invert in (("Exclude from BOM", False), ("Add into BOM", True)):
+        found = None
+        for src_val in (
+            comp_attr.get(k, (None, None, None))[0],
+            inline.get(k),
+            dev_def.get(k),
+        ):
+            b = _parse_bool_attr(None if src_val is None else str(src_val))
+            if b is not None:
+                found = (not b) if invert else b
+                break
+        if found is not None:
+            ex_bom = found
+            break
+
+    return dev_uuid, dev_name, sup_part, mfg_part, sup_name, val, bool(dnp_val), bool(ex_bom)
 
 
 def _compute_pad_size_mm(pad_payload: dict[str, Any]) -> tuple[float, float, str]:
@@ -395,15 +562,38 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
         project_tree_sha256=_hash_project_tree(root),
     )
 
-    # 1. 解析原理图文件（用于器件级 BOM 与属性交叉核对）
+    # 缓存全部解析文件避免重复读磁盘
+    parsed_cache: dict[Path, list[V3DocScope]] = {}
+    for df in [*sch_files, *pcb_files]:
+        raw_scopes = parse_v3_file(df)
+        parsed_cache[df] = merge_logical_scopes(raw_scopes, df.name)
+
+    # 0. 采集 DEVICE 默认属性
+    device_attrs_by_uuid: dict[str, dict[str, str]] = {}
+    for df, scopes in parsed_cache.items():
+        for dsc in scopes:
+            if dsc.deleted_doc or dsc.doc_type != "DEVICE" or not dsc.uuid:
+                continue
+            meta_rec = dsc.active_records.get(("META", "META"))
+            if meta_rec and isinstance(meta_rec.payload, dict):
+                attrs = meta_rec.payload.get("attributes") or {}
+                if isinstance(attrs, dict):
+                    device_attrs_by_uuid[dsc.uuid] = {
+                        str(k): ("" if v is None else str(v)) for k, v in attrs.items()
+                    }
+
+    # 1. 解析原理图文件
     for sf in sch_files:
-        sch_scopes = parse_v3_file(sf)
-        for sc in sch_scopes:
+        for sc in parsed_cache[sf]:
             if sc.deleted_doc:
                 continue
             for uk, uc in sc.unknown_types.items():
                 snap.unknown_record_counts[uk] = snap.unknown_record_counts.get(uk, 0) + uc
-            snap.replay_warnings.extend(sc.warnings)
+            for w in sc.warnings:
+                if w.startswith("PARSE_ERROR: "):
+                    snap.parse_errors.append(w)
+                else:
+                    snap.replay_warnings.append(w)
             snap.replay_conflicts.extend(sc.conflicts)
             if sc.doc_type != "SCH_PAGE":
                 continue
@@ -415,26 +605,9 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
                 raw_inline = rec.payload.get("attrs") or {}
                 designator = comp_attrs.get("Designator", ("", None, None))[0]
                 if not designator or designator.startswith(("GND", "VCC", "PWR", "#")):
-                    # 原理图中电源/网标图元也是 COMPONENT，通常 Designator 为空或内部标号
                     continue
-                if "Add into BOM" in raw_inline and str(raw_inline.get("Add into BOM")).lower() == "no":
-                    continue
-                dev_uuid = ""
-                dev_name = ""
-                if "DeviceName" in raw_inline:
-                    try:
-                        dn = json.loads(raw_inline["DeviceName"])
-                        dev_uuid = str(dn.get("uuid", ""))
-                        dev_name = str(dn.get("name", ""))
-                    except Exception:
-                        dev_name = str(raw_inline["DeviceName"])
-
-                sup_part = comp_attrs.get("Supplier Part", ("", None, None))[0] or str(raw_inline.get("Supplier Part", "") or "")
-                mfg_part = comp_attrs.get("Manufacturer Part", ("", None, None))[0] or str(raw_inline.get("Manufacturer Part", "") or "")
-                val = comp_attrs.get("Value", ("", None, None))[0] or comp_attrs.get("Name", ("", None, None))[0] or str(raw_inline.get("Value", "") or "")
-                dnp = _parse_bool_attr(comp_attrs.get("DNP", ("", None, None))[0]) or _parse_bool_attr(str(raw_inline.get("DNP", "")))
-                ex_bom = _parse_bool_attr(comp_attrs.get("Exclude from BOM", ("", None, None))[0]) or (
-                    comp_attrs.get("Add into BOM", ("", None, None))[0].strip().lower() == "no"
+                dev_uuid, dev_name, sup_part, mfg_part, _, val, dnp, ex_bom = _resolve_device_and_attrs(
+                    comp_attrs, raw_inline, device_attrs_by_uuid
                 )
                 attr_ids = {k: v[2].rec_id for k, v in comp_attrs.items() if v[2] is not None}
                 snap.sch_components.append(
@@ -458,7 +631,7 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
 
     # 2. 解析主 PCB 文件
     pcb_path = pcb_files[0]
-    pcb_scopes = parse_v3_file(pcb_path)
+    pcb_scopes = parsed_cache[pcb_path]
     fp_by_uuid: dict[str, V3DocScope] = {}
     pcb_scope: V3DocScope | None = None
 
@@ -469,7 +642,11 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
             snap.max_ticket_pcb = sc.max_ticket
         for uk, uc in sc.unknown_types.items():
             snap.unknown_record_counts[uk] = snap.unknown_record_counts.get(uk, 0) + uc
-        snap.replay_warnings.extend(sc.warnings)
+        for w in sc.warnings:
+            if w.startswith("PARSE_ERROR: "):
+                snap.parse_errors.append(w)
+            else:
+                snap.replay_warnings.append(w)
         snap.replay_conflicts.extend(sc.conflicts)
         if sc.doc_type == "FOOTPRINT" and sc.uuid:
             fp_by_uuid[sc.uuid] = sc
@@ -498,8 +675,8 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
             )
 
     # 2.2 解析 PAD_NET 四元组与 ATTR
-    pad_nets: dict[tuple[str, str], str] = {}  # (compId, padNum) -> net
-    pad_nets_by_fp_pad: dict[tuple[str, str, str], str] = {}  # (compId, padNum, fpPadId) -> net
+    pad_nets: dict[tuple[str, str], str] = {}
+    pad_nets_by_fp_pad: dict[tuple[str, str, str], str] = {}
     for (rtype, rid), rec in pcb_scope.active_records.items():
         if rtype == "PAD_NET" and isinstance(rec.payload, dict) and rid.startswith("["):
             try:
@@ -514,14 +691,14 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
 
     pcb_attrs = _extract_attr_map(pcb_scope)
 
-    # 2.3 解析板框 (OUTLINE layerId=11)
+    # 2.3 解析板框 (OUTLINE layerId=11: 支持 POLY 或 LINE)
     outline_pts: list[tuple[float, float]] = []
     for (rtype, _), rec in pcb_scope.active_records.items():
         if not isinstance(rec.payload, dict):
             continue
         if rtype == "POLY" and rec.payload.get("layerId") == 11:
             polys = decode_v3_path(rec.payload.get("path"), MIL_TO_MM)
-            if polys:
+            if polys and len(polys[0]) >= 3:
                 outline_pts = polys[0]
                 break
     snap.board_outline_mm = outline_pts
@@ -546,30 +723,18 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
         is_bottom = layer_id == 2
         side = "BOTTOM" if is_bottom else "TOP"
 
-        dev_uuid = comp_attr.get("Device", ("", None, None))[0]
-        dev_name = ""
-        if "DeviceName" in inline:
-            try:
-                dn = json.loads(inline["DeviceName"])
-                dev_name = str(dn.get("name", ""))
-                if not dev_uuid:
-                    dev_uuid = str(dn.get("uuid", ""))
-            except Exception:
-                dev_name = str(inline["DeviceName"])
-
-        sup_part = comp_attr.get("Supplier Part", ("", None, None))[0] or str(inline.get("Supplier Part", "") or "")
-        mfg_part = comp_attr.get("Manufacturer Part", ("", None, None))[0] or str(inline.get("Manufacturer Part", "") or "")
-        sup_name = comp_attr.get("Supplier", ("", None, None))[0] or str(inline.get("Supplier", "") or "")
-        val = comp_attr.get("Value", ("", None, None))[0] or str(inline.get("Value", "") or "")
-        dnp = _parse_bool_attr(comp_attr.get("DNP", ("", None, None))[0]) or _parse_bool_attr(str(inline.get("DNP", "")))
-        ex_bom = _parse_bool_attr(comp_attr.get("Exclude from BOM", ("", None, None))[0])
+        dev_uuid, dev_name, sup_part, mfg_part, sup_name, val, dnp, ex_bom = _resolve_device_and_attrs(
+            comp_attr, inline, device_attrs_by_uuid
+        )
 
         des_rec = comp_attr.get("Designator")
         des_attr_id = des_rec[2].rec_id if des_rec and des_rec[2] else ""
 
         fp_name = ""
         pads: list[PadInfo] = []
-        if fp_uuid and fp_uuid in fp_by_uuid:
+        if not fp_uuid or fp_uuid not in fp_by_uuid:
+            snap.unresolved_footprints.append(f"{designator or comp_id}({fp_uuid or 'EMPTY'})")
+        else:
             fp_sc = fp_by_uuid[fp_uuid]
             fp_name = fp_sc.title
             for (frtype, fid), frec in fp_sc.active_records.items():
@@ -584,7 +749,8 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
                     plid = int(fd.get("layerId", 1) or 1)
                     eff_layer = mirror_layer_for_bottom(plid) if (is_bottom and plid != 12) else plid
                     pnum = str(fd.get("num", ""))
-                    pad_angle = (float(fd.get("padAngle", 0.0) or 0.0) + angle_deg) % 360.0
+                    raw_pad_angle = float(fd.get("padAngle", 0.0) or 0.0)
+                    pad_angle = ((-raw_pad_angle if is_bottom else raw_pad_angle) + angle_deg) % 360.0
                     net = pad_nets_by_fp_pad.get((comp_id, pnum, fid)) or pad_nets.get((comp_id, pnum), "")
 
                     hole_obj = fd.get("hole")
@@ -627,16 +793,22 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
                     if net:
                         snap.nets.setdefault(net, []).append(f"{designator}.{pnum}")
                     if hole_obj and not plated:
+                        # 计算孔偏移后的板级位置
+                        h_off_x = float(fd.get("padOffsetX", 0.0) or 0.0)
+                        h_off_y = float(fd.get("padOffsetY", 0.0) or 0.0)
+                        hx, hy = transform_pcb_point(lx + h_off_x, ly + h_off_y, cx_mil, cy_mil, angle_deg, is_bottom)
+                        rel_ang = float(fd.get("relativeAngle", 0.0) or 0.0)
+                        hole_ang = (pad_angle + (-rel_ang if is_bottom else rel_ang)) % 360.0
                         snap.holes.append(
                             HoleInfo(
                                 hole_id=f"{comp_id}:{fid}",
                                 kind="NPTH_SLOT" if htype == "SLOT" else "NPTH_PAD",
-                                x_mm=bx,
-                                y_mm=by,
+                                x_mm=hx,
+                                y_mm=hy,
                                 width_mm=hw_mm or 0.0,
                                 height_mm=hh_mm or 0.0,
                                 hole_type=htype or "ROUND",
-                                angle_deg=pad_angle,
+                                angle_deg=hole_ang,
                                 comp_id=comp_id,
                                 designator=designator,
                                 own_copper_d_mm=max(pw, ph),
@@ -671,7 +843,7 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
                             )
                         )
                     else:
-                        local_polys = decode_v3_path(fd.get("path"), 1.0)  # 先保持 mil 以便变换
+                        local_polys = decode_v3_path(fd.get("path"), 1.0)
                         for lp in local_polys:
                             bpts = [transform_pcb_point(px, py, cx_mil, cy_mil, angle_deg, is_bottom) for px, py in lp]
                             snap.silk_items.append(
@@ -694,6 +866,7 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
                     flid = int(fd.get("layerId"))
                     eff_layer = mirror_layer_for_bottom(flid) if is_bottom else flid
                     bx, by = transform_pcb_point(float(fd.get("x", 0.0)), float(fd.get("y", 0.0)), cx_mil, cy_mil, angle_deg, is_bottom)
+                    raw_ang = float(fd.get("angle", 0.0) or 0.0)
                     snap.silk_items.append(
                         SilkItem(
                             item_id=f"{comp_id}:{fid}",
@@ -705,7 +878,8 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
                             y_mm=by,
                             height_mm=float(fd.get("fontSize", 40.0) or 40.0) * MIL_TO_MM,
                             width_mm=float(fd.get("strokeWidth", 6.0) or 6.0) * MIL_TO_MM,
-                            angle_deg=(float(fd.get("angle", 0.0) or 0.0) + angle_deg) % 360.0,
+                            angle_deg=((-raw_ang if is_bottom else raw_ang) + angle_deg) % 360.0,
+                            text_origin=str(fd.get("origin", "CENTER_MIDDLE") or "CENTER_MIDDLE"),
                             comp_id=comp_id,
                             designator=designator,
                             editable_board_level=False,
@@ -733,6 +907,7 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
                         height_mm=float(ad.get("fontSize", 45.0) or 45.0) * MIL_TO_MM,
                         width_mm=float(ad.get("strokeWidth", 6.0) or 6.0) * MIL_TO_MM,
                         angle_deg=float(ad.get("angle", 0.0) or 0.0),
+                        text_origin=str(ad.get("origin", "LEFT_BOTTOM") or "LEFT_BOTTOM"),
                         comp_id=comp_id,
                         designator=designator,
                         editable_board_level=True,
@@ -772,7 +947,7 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
             )
         )
 
-    # 2.5 解析板级孤立 PAD / VIA / LINE / REGION / POUR+POURED / STRING
+    # 2.5 解析板级孤立 PAD / VIA / LINE / REGION / POUR+POURED / STRING，以及记录跳过复杂图元计数
     pours_map: dict[str, tuple[V3Record, dict[str, Any]]] = {}
     poured_map: dict[str, tuple[V3Record, dict[str, Any]]] = {}
 
@@ -806,6 +981,8 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
                         source_ticket=rec.ticket,
                     )
                 )
+            elif plated:
+                snap.skipped_record_counts["BOARD_PLATED_PAD"] = snap.skipped_record_counts.get("BOARD_PLATED_PAD", 0) + 1
         elif rtype == "VIA":
             top_exp = d.get("topSolderExpansion")
             bot_exp = d.get("bottomSolderExpansion")
@@ -813,9 +990,9 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
             bot_exp_mm = float(bot_exp) * MIL_TO_MM if bot_exp is not None else None
             hole_mm = float(d.get("holeDiameter", 0.0) or 0.0) * MIL_TO_MM
             diam_mm = float(d.get("viaDiameter", 0.0) or 0.0) * MIL_TO_MM
-            # 若明确为 null 则保守视为跟随规则开窗/盖油待规则判断，若设为小负值且覆盖孔径则判盖油
-            tented_top = top_exp_mm is None or (top_exp_mm <= -hole_mm / 2.0)
-            tented_bot = bot_exp_mm is None or (bot_exp_mm <= -hole_mm / 2.0)
+            # 只有显式设置且负扩展足以掩盖孔口/铜环时，才能直接确认为全盖油
+            tented_top = top_exp_mm is None or (top_exp_mm <= -diam_mm / 2.0)
+            tented_bot = bot_exp_mm is None or (bot_exp_mm <= -diam_mm / 2.0)
             snap.vias.append(
                 ViaInfo(
                     via_id=rid,
@@ -872,6 +1049,8 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
                         source_ticket=rec.ticket,
                     )
                 )
+        elif rtype in ("ARC", "FILL") and int(d.get("layerId", 0) or 0) in (1, 2, 12, 15, 16):
+            snap.skipped_record_counts[f"COPPER_{rtype}"] = snap.skipped_record_counts.get(f"COPPER_{rtype}", 0) + 1
         elif rtype == "STRING" and int(d.get("layerId", 0) or 0) in (3, 4):
             snap.silk_items.append(
                 SilkItem(
@@ -885,6 +1064,7 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
                     height_mm=float(d.get("fontSize", 40.0) or 40.0) * MIL_TO_MM,
                     width_mm=float(d.get("strokeWidth", 6.0) or 6.0) * MIL_TO_MM,
                     angle_deg=float(d.get("angle", 0.0) or 0.0),
+                    text_origin=str(d.get("origin", "CENTER_MIDDLE") or "CENTER_MIDDLE"),
                     editable_board_level=True,
                     source_file=pcb_path.as_posix(),
                     source_doc_uuid=pcb_scope.uuid,
@@ -895,7 +1075,7 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
             reg_type = str(d.get("regionType", ""))
             prohibit = [str(p) for p in (d.get("prohibitType") or [])]
             polys = decode_v3_path(d.get("path"), MIL_TO_MM)
-            is_rf = reg_type == "PROHIBIT" and any(pt in prohibit for pt in ("COPPER", "TRACK", "PLANE", "FILL"))
+            is_rf = reg_type == "PROHIBIT" and any(pt in prohibit for pt in ("COPPER", "TRACK", "PLANE", "FILL", "POUR"))
             snap.regions.append(
                 RegionInfo(
                     region_id=rid,
@@ -917,7 +1097,9 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
                 arr = json.loads(rid)
                 if len(arr) >= 2:
                     pours_pid = str(arr[1])
-                    poured_map[pours_pid] = (rec, d)
+                    prev_p = poured_map.get(pours_pid)
+                    if prev_p is None or rec.ticket >= prev_p[0].ticket:
+                        poured_map[pours_pid] = (rec, d)
             except Exception:
                 continue
 
@@ -925,6 +1107,7 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
         outline_polys = decode_v3_path(pd.get("path"), MIL_TO_MM)
         poured_entry = poured_map.get(pid)
         fills: list[list[tuple[float, float]]] = []
+        fill_regions: list[PourPolygon] = []
         poured_ticket: int | None = None
         stale = False
         if poured_entry is not None:
@@ -932,10 +1115,21 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
             poured_ticket = pr.ticket
             stale = poured_ticket < prec.ticket
             for pf in pd_filled.get("pourFill") or []:
-                if not isinstance(pf, dict):
+                if not isinstance(pf, dict) or not pf.get("fill", True):
                     continue
-                # 实测 POURED.pourFill[].path 单位直接为 mm
-                fills.extend(decode_v3_path(pf.get("path"), 1.0))
+                raw_path = pf.get("path")
+                # 实测 POURED.pourFill[].path 单位为 10 mil (0.254 mm)，且 path[0] 为外环，path[1:] 为内洞
+                if isinstance(raw_path, list) and raw_path and isinstance(raw_path[0], list):
+                    rings = [decode_v3_path(sub, SCH_UNIT_TO_MM) for sub in raw_path]
+                    outer_list = rings[0] if rings and rings[0] else []
+                    holes_list = [hpoly for ring_group in rings[1:] for hpoly in ring_group]
+                    for opoly in outer_list:
+                        fills.append(opoly)
+                        fill_regions.append(PourPolygon(outer=opoly, holes=holes_list))
+                else:
+                    for opoly in decode_v3_path(raw_path, SCH_UNIT_TO_MM):
+                        fills.append(opoly)
+                        fill_regions.append(PourPolygon(outer=opoly, holes=[]))
         else:
             stale = True
 
@@ -950,6 +1144,7 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
                 stale_poured=stale,
                 outline_pts_mm=outline_polys[0] if outline_polys else [],
                 fill_polygons_mm=fills,
+                fill_regions=fill_regions,
                 source_file=pcb_path.as_posix(),
                 source_doc_uuid=pcb_scope.uuid,
             )

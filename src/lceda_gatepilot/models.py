@@ -110,6 +110,14 @@ class TrackInfo:
 
 
 @dataclass
+class PourPolygon:
+    """One filled copper island: outer boundary minus interior void holes (all in mm)."""
+
+    outer: list[tuple[float, float]] = field(default_factory=list)
+    holes: list[list[tuple[float, float]]] = field(default_factory=list)
+
+
+@dataclass
 class PourInfo:
     pour_id: str
     layer_id: int
@@ -120,6 +128,7 @@ class PourInfo:
     stale_poured: bool
     outline_pts_mm: list[tuple[float, float]] = field(default_factory=list)
     fill_polygons_mm: list[list[tuple[float, float]]] = field(default_factory=list)
+    fill_regions: list[PourPolygon] = field(default_factory=list)
     source_file: str = ""
     source_doc_uuid: str = ""
 
@@ -171,6 +180,7 @@ class SilkItem:
     width_mm: float = 0.15
     height_mm: float = 0.0
     angle_deg: float = 0.0
+    text_origin: str = "CENTER_MIDDLE"
     comp_id: str = ""
     designator: str = ""
     editable_board_level: bool = False
@@ -243,6 +253,9 @@ class ProjectSnapshot:
     nets: dict[str, list[str]] = field(default_factory=dict)
     sch_components: list[SchematicComponentSummary] = field(default_factory=list)
     unknown_record_counts: dict[str, int] = field(default_factory=dict)
+    skipped_record_counts: dict[str, int] = field(default_factory=dict)
+    unresolved_footprints: list[str] = field(default_factory=list)
+    parse_errors: list[str] = field(default_factory=list)
     replay_warnings: list[str] = field(default_factory=list)
     replay_conflicts: list[str] = field(default_factory=list)
     max_ticket_pcb: int = 0
