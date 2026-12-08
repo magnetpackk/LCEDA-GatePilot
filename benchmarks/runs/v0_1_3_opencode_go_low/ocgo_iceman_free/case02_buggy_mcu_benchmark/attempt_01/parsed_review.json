@@ -1,0 +1,80 @@
+{
+  "vendor_id": "ocgo_iceman_free",
+  "model": "iceman-contributor-free",
+  "returned_model": "iceman-contributor-free",
+  "status": "OK",
+  "parse_mode": "strict",
+  "verdict": "BLOCK",
+  "summary": "发现多处阻断性问题：电源开关未形成有效通断回路、液晶电平转换芯片OE#悬空、充电接口无输入网络，且存在机械孔与元件干涉及BOM缺失，需修复后复审。",
+  "findings": [
+    {
+      "category": "POWER_RAIL",
+      "severity": "P0",
+      "target": "SW1",
+      "evidence": "网络连接显示 SW1 仅 Pin2 接入 PWR_GATE（PWR_GATE: Q1.1, R1.1, SW1.2），SW1 Pin1/Pin3 均未出现在任何网络中；Q1 为 AO3401 P 沟道 MOSFET，栅极仅通过 R1 上拉到 VBAT，开关无法将栅极拉低/切换，电源门控无法正常导通或关断。",
+      "recommendation": "将 SW1 的另一端（Pin1 或 Pin3，按所需通断逻辑）连接到 GND 或相应控制网络，确保可将 Q1 栅极拉至导通条件；同时确认 SW1 中间脚与两侧脚的通断定义与原理图一致。",
+      "hallucinated": false
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P0",
+      "target": "U3",
+      "evidence": "U3(SN74LVC245ADWR) 网络连接中包含 1,2,3,4,5,6,7,8,12,13,14,15,16,17,18,20，但未见 Pin19(OE#) 连接；Pin19 悬空会导致总线输出使能状态不确定，影响 LCD 与 MIC 相关信号（LCD_CS_3V/LCD_SCLK_3V/MIC_WS_3V 等）可靠传输。",
+      "recommendation": "将 U3 Pin19(OE#) 按设计需求接 GND（常使能）或接 MCU 可控 GPIO；不要悬空。若需默认使能，直接下拉到 GND 并检查时序。",
+      "hallucinated": false
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "U3",
+      "evidence": "U3 未连接引脚还包括 Pin9、Pin10、Pin11（网络列表中无对应连接）。对于 LVC245 未使用的输入/IO 引脚悬空可能引入噪声或额外功耗。",
+      "recommendation": "确认 Pin9/10/11 对应的未用通道方向：若为输入侧则上拉/下拉到确定电平（通常 GND），若为输出侧可悬空但需确保输入侧已固定；优先按数据手册将未用输入固定。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "U_CHG",
+      "evidence": "U_CHG(TP4057-500mA) 仅有 4 个引脚连接：U_CHG.1=GND, U_CHG.2=GND, U_CHG.3=VBAT, U_CHG.4=VBAT（来自 GND/VBAT 网络列表）。未见任何充电输入电源网络（如 VBUS/5V 输入）连接到充电芯片，电池无法通过该电路充电。",
+      "recommendation": "核对 TP4057 实际引脚定义与封装映射，为充电输入引脚接入正确的 5V 输入网络，并补充必要的输入去耦/状态指示电路；同时确认 VBAT/GND 引脚未误短接。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P1",
+      "target": "R7",
+      "evidence": "R7 位于 TOP (38.50,5.00)mm；NPTH 孔 bug_g4_npth 位于 (39.50,5.05)mm，尺寸 2.00x2.00mm。两者中心距离约 1.0mm，NPTH 边缘与 R7 焊盘/本体区域存在高干涉风险，可能导致装配或钻孔损伤。",
+      "recommendation": "移动 R7/R8 或调整 bug_g4_npth 位置，确保 NPTH 与焊盘/元件本体满足工厂最小间距要求（建议>=0.5mm 以上余量，按板厂能力确认）；复核该 NPTH 的机械用途是否必要。",
+      "hallucinated": false
+    },
+    {
+      "category": "PIN_STRAPPING",
+      "severity": "P2",
+      "target": "U2",
+      "evidence": "LDO_EN 网络连接为 R3.2, R4.1, U2.3；R3.1 接 ESP_3V3，R4.2 未出现在任何网络中。U2(ME6211C30M5G-N) 使能脚仅通过 R3 上拉到 ESP_3V3，且 R4 悬空，缺少确定的下拉/关断路径，且存在上电时序依赖（ESP_3V3 来自 U1）。",
+      "recommendation": "为 LDO_EN 提供明确的使能策略：若需常开可上拉到 VSYS（经分压/满足 EN 阈值）；若需 MCU 控制则用 GPIO 驱动并加确定默认电平下拉。将 R4.2 接 GND 或移除未使用电阻。",
+      "hallucinated": false
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P2",
+      "target": "R7",
+      "evidence": "R7 物料信息为 mfg=`24R`, lcsc=`TBD`，LCSC 编号缺失，无法进行物料采购与一致性核对。",
+      "recommendation": "补充 R7 的有效 LCSC/厂家料号，并确认阻值、封装(R0805)、功率与精度满足背光限流/阻抗需求。",
+      "hallucinated": false
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P2",
+      "target": "R17",
+      "evidence": "PA_SD 网络连接为 R17.1, U1.15, U_AMP.5；R17.2 未出现在任何网络中。R17(10k) 作为单端悬空元件无法形成有效上拉/下拉。",
+      "recommendation": "若 R17 用于 PA_SD 默认电平控制，将 R17.2 接 GND 或 ESP_3V3（按 MAX98357A SD 模式需求）；若不需要则删除该元件以避免混淆。",
+      "hallucinated": false
+    }
+  ],
+  "hallucination_count": 0,
+  "latency_ms": 86511,
+  "error_message": "",
+  "raw_text": "{\n  \"schema_version\": \"review_finding_v1\",\n  \"verdict\": \"BLOCK\",\n  \"summary\": \"发现多处阻断性问题：电源开关未形成有效通断回路、液晶电平转换芯片OE#悬空、充电接口无输入网络，且存在机械孔与元件干涉及BOM缺失，需修复后复审。\",\n  \"findings\": [\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P0\",\n      \"target\": \"SW1\",\n      \"evidence\": \"网络连接显示 SW1 仅 Pin2 接入 PWR_GATE（PWR_GATE: Q1.1, R1.1, SW1.2），SW1 Pin1/Pin3 均未出现在任何网络中；Q1 为 AO3401 P 沟道 MOSFET，栅极仅通过 R1 上拉到 VBAT，开关无法将栅极拉低/切换，电源门控无法正常导通或关断。\",\n      \"recommendation\": \"将 SW1 的另一端（Pin1 或 Pin3，按所需通断逻辑）连接到 GND 或相应控制网络，确保可将 Q1 栅极拉至导通条件；同时确认 SW1 中间脚与两侧脚的通断定义与原理图一致。\"\n    },\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P0\",\n      \"target\": \"U3\",\n      \"evidence\": \"U3(SN74LVC245ADWR) 网络连接中包含 1,2,3,4,5,6,7,8,12,13,14,15,16,17,18,20，但未见 Pin19(OE#) 连接；Pin19 悬空会导致总线输出使能状态不确定，影响 LCD 与 MIC 相关信号（LCD_CS_3V/LCD_SCLK_3V/MIC_WS_3V 等）可靠传输。\",\n      \"recommendation\": \"将 U3 Pin19(OE#) 按设计需求接 GND（常使能）或接 MCU 可控 GPIO；不要悬空。若需默认使能，直接下拉到 GND 并检查时序。\"\n    },\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P1\",\n      \"target\": \"U3\",\n      \"evidence\": \"U3 未连接引脚还包括 Pin9、Pin10、Pin11（网络列表中无对应连接）。对于 LVC245 未使用的输入/IO 引脚悬空可能引入噪声或额外功耗。\",\n      \"recommendation\": \"确认 Pin9/10/11 对应的未用通道方向：若为输入侧则上拉/下拉到确定电平（通常 GND），若为输出侧可悬空但需确保输入侧已固定；优先按数据手册将未用输入固定。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P1\",\n      \"target\": \"U_CHG\",\n      \"evidence\": \"U_CHG(TP4057-500mA) 仅有 4 个引脚连接：U_CHG.1=GND, U_CHG.2=GND, U_CHG.3=VBAT, U_CHG.4=VBAT（来自 GND/VBAT 网络列表）。未见任何充电输入电源网络（如 VBUS/5V 输入）连接到充电芯片，电池无法通过该电路充电。\",\n      \"recommendation\": \"核对 TP4057 实际引脚定义与封装映射，为充电输入引脚接入正确的 5V 输入网络，并补充必要的输入去耦/状态指示电路；同时确认 VBAT/GND 引脚未误短接。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P1\",\n      \"target\": \"R7\",\n      \"evidence\": \"R7 位于 TOP (38.50,5.00)mm；NPTH 孔 bug_g4_npth 位于 (39.50,5.05)mm，尺寸 2.00x2.00mm。两者中心距离约 1.0mm，NPTH 边缘与 R7 焊盘/本体区域存在高干涉风险，可能导致装配或钻孔损伤。\",\n      \"recommendation\": \"移动 R7/R8 或调整 bug_g4_npth 位置，确保 NPTH 与焊盘/元件本体满足工厂最小间距要求（建议>=0.5mm 以上余量，按板厂能力确认）；复核该 NPTH 的机械用途是否必要。\"\n    },\n    {\n      \"category\": \"PIN_STRAPPING\",\n      \"severity\": \"P2\",\n      \"target\": \"U2\",\n      \"evidence\": \"LDO_EN 网络连接为 R3.2, R4.1, U2.3；R3.1 接 ESP_3V3，R4.2 未出现在任何网络中。U2(ME6211C30M5G-N) 使能脚仅通过 R3 上拉到 ESP_3V3，且 R4 悬空，缺少确定的下拉/关断路径，且存在上电时序依赖（ESP_3V3 来自 U1）。\",\n      \"recommendation\": \"为 LDO_EN 提供明确的使能策略：若需常开可上拉到 VSYS（经分压/满足 EN 阈值）；若需 MCU 控制则用 GPIO 驱动并加确定默认电平下拉。将 R4.2 接 GND 或移除未使用电阻。\"\n    },\n    {\n      \"category\": \"BOM_SUPPLY\",\n      \"severity\": \"P2\",\n      \"target\": \"R7\",\n      \"evidence\": \"R7 物料信息为 mfg=`24R`, lcsc=`TBD`，LCSC 编号缺失，无法进行物料采购与一致性核对。\",\n      \"recommendation\": \"补充 R7 的有效 LCSC/厂家料号，并确认阻值、封装(R0805)、功率与精度满足背光限流/阻抗需求。\"\n    },\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P2\",\n      \"target\": \"R17\",\n      \"evidence\": \"PA_SD 网络连接为 R17.1, U1.15, U_AMP.5；R17.2 未出现在任何网络中。R17(10k) 作为单端悬空元件无法形成有效上拉/下拉。\",\n      \"recommendation\": \"若 R17 用于 PA_SD 默认电平控制，将 R17.2 接 GND 或 ESP_3V3（按 MAX98357A SD 模式需求）；若不需要则删除该元件以避免混淆。\"\n    }\n  ]\n}",
+  "sandbox_isolated": false
+}

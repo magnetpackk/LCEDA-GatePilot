@@ -1,0 +1,15 @@
+{
+  "vendor_id": "devin_swe",
+  "model": "swe-2-1-high",
+  "returned_model": "",
+  "status": "TIMEOUT",
+  "parse_mode": "failed",
+  "verdict": "ERROR",
+  "summary": "",
+  "findings": [],
+  "hallucination_count": 0,
+  "latency_ms": 360193,
+  "error_message": "Devin CLI 超时 (360.0s)",
+  "raw_text": "",
+  "sandbox_isolated": true
+}

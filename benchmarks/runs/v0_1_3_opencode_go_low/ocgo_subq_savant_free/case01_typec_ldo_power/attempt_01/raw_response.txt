@@ -1,0 +1,49 @@
+{
+  "schema_version": "review_finding_v1",
+  "verdict": "CONDITIONAL_PASS",
+  "summary": "2 层小功率锂电转 3.0V LDO 电路，拓扑（P-MOS 高侧开关 + 肖特基 + ME6211）整体合理，但存在 LDO 输入余量被肖特基压降侵蚀、U2 部分引脚未连接、BOM 料号一致性与 GND 回流/过孔等需确认项，建议修正后再投产。",
+  "findings": [
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "D1",
+      "evidence": "D1(PMEG3050BEP) 串接在 VBAT_SW(D1.2) 与 VSYS(D1.1) 之间，而 U2 为 ME6211C30M5G-N（固定 3.0V 输出）。锂电池放电至 3.5V 左右时，VSYS≈VBAT−Vf(约 0.3~0.4V)≈3.1~3.2V，再扣除 LDO 压差后 V_PERIPH 已难以维持在 3.0V，等于压缩了可用电池区间。",
+      "recommendation": "改用更低 Vf 的肖特基或把反接保护改为 P-MOS 理想二极管/低侧方案；若必须保留 D1，应改为更低输出（如 2.8V）的 LDO 或提高系统最低工作电压评估，并确认 V_PERIPH 负载电流下的压差余量。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P2",
+      "target": "U2",
+      "evidence": "网表中 U2 仅出现 U2.1(VSYS)、U2.2(GND)、U2.3(LDO_EN)、U2.5(V_PERIPH)，U2.4 未出现在任何网络。",
+      "recommendation": "核对 ME6211C30M5G-N 数据手册确认 SOT-23-5 的 pin4 是否为 NC；若为 NC 可在原理图中标注 no-connect，若为其他功能引脚则必须补连，避免悬空。"
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P2",
+      "target": "R2",
+      "evidence": "R2 的 mfg=0805W8F1003T5E 但 lcsc=C149504，而 R1、R4 的 mfg 字段仅为阻值“100k”且同样使用 lcsc=C149504；同一 LCSC 料号对应多种 mfg 描述，存在料号/位号映射不一致风险。",
+      "recommendation": "统一 BOM：为每个位号填写真实 MPN，并核实 C149504 实际规格确为 100k 0805；R2 的 MPN 与 LCSC 码必须一一对应，同时补充第二供货源。"
+    },
+    {
+      "category": "OTHER",
+      "severity": "INFO",
+      "target": "GND",
+      "evidence": "卷宗统计 Vias=0，但板为 2 层（TOP/BOTTOM），GND 网络含 C1.2、C2.2、C3.2、C4.2、J_BAT.2、R2.2、R4.2、SW1.1、U2.2 等多个连接点。",
+      "recommendation": "确认底层 GND 铜箔与顶层是否通过元件孔回流、必要时增加 GND 缝合过孔；0 过孔意味着无法做层间返回路径缝合，需评估 EMI/回流完整性。"
+    },
+    {
+      "category": "PIN_STRAPPING",
+      "severity": "INFO",
+      "target": "SW1",
+      "evidence": "SW1(SS-12D00-G3) 仅见 SW1.1=GND、SW1.2=PWR_GATE，SW1.3 未连接。",
+      "recommendation": "确认 SW1.3 悬空符合预期；关断状态依靠 R1(100k) 上拉到 VBAT 已具备确定电平，若需更强抗扰可把 SW1.3 接 VBAT 而非悬空。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "INFO",
+      "target": "J_BAT",
+      "evidence": "J_BAT.1=VBAT、J_BAT.2=GND，电池输入端无保险丝/TVS 等保护元件。",
+      "recommendation": "确认电池包自带保护板；否则建议在 VBAT 增加自恢复保险或 TVS，防止短路/浪涌，并评估 J_BAT 反接风险。"
+    }
+  ]
+}

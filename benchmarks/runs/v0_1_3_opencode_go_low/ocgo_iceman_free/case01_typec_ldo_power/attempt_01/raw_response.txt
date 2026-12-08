@@ -1,0 +1,56 @@
+{
+  "schema_version": "review_finding_v1",
+  "verdict": "CONDITIONAL_PASS",
+  "summary": "电源路径拓扑基本合理（PMOS开关+肖特基二极管+ME6211 3.0V LDO），但存在LDO压差裕量风险、二极管极性映射需确认、以及PCB无过孔/无铜皮区域等版图完整性问题，建议修正后复审。",
+  "findings": [
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "D1",
+      "evidence": "D1(PMEG3050BEP,115)串联在VBAT_SW(D1.2)与VSYS(D1.1)之间，后级U2(ME6211C30M5G-N)为3.0V LDO；锂电池低电压时肖特基压降叠加Q1导通压降后，VSYS可能不足以满足U2的输入压差要求。",
+      "recommendation": "按最差工况（最低VBAT、最大负载、最高温）核算VSYS裕量；若裕量不足，考虑去掉串联D1改用更合适的反接/反灌保护方案，或选用更低压差/更低输出电压的稳压器。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "D1",
+      "evidence": "网络连接为D1.1=VSYS、D1.2=VBAT_SW，但Dossier未提供引脚功能定义；PMEG3050BEP(SOD-128)的阴阳极与封装Pin1/Pin2映射若与预期相反，将导致电源反向阻断或短路风险。",
+      "recommendation": "对照PMEG3050BEP数据手册与所用SOD-128封装焊盘映射，确认D1.1为阴极(接VSYS)、D1.2为阳极(接VBAT_SW)；在原理图/封装库中明确标注极性。"
+    },
+    {
+      "category": "OTHER",
+      "severity": "P1",
+      "target": "BOARD",
+      "evidence": "Dossier显示Vias: 0, Regions: 0，且Holes(NPTH): 0；同时Active Layers包含TOP与BOTTOM两层。无过孔意味着顶底层无法电气互连，无铜皮区域可能导致地回流与载流能力不足。",
+      "recommendation": "检查PCB是否缺少过孔与铜皮铺铜；补充必要的接地过孔、GND铜皮/平面及电源走线加宽，确保顶底层网络连通与回流路径完整。"
+    },
+    {
+      "category": "PIN_STRAPPING",
+      "severity": "P2",
+      "target": "U2",
+      "evidence": "U2.3(LDO_EN)通过R3(10k)上拉至VSYS、R4(100k)下拉至GND（LDO_EN网络连接R3.2,R4.1,U2.3），EN电压约为0.909*VSYS，VSYS存在时LDO将常开，无外部使能控制。",
+      "recommendation": "确认是否需要常开模式；若需要节能或时序控制，改为由MCU GPIO或电源开关逻辑控制EN，并评估分压电阻对静态功耗的影响。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "Q1",
+      "evidence": "Q1(AO3401)连接为Q1.1=PWR_GATE, Q1.2=VBAT, Q1.3=VBAT_SW，R1(100k)在PWR_GATE与VBAT之间，SW1.1接GND、SW1.2接PWR_GATE；该连接符合常见P沟道MOS管高侧开关用法，但Dossier未提供引脚功能定义。",
+      "recommendation": "对照AO3401与所用SOT-23-3封装的Pin1/2/3定义，确认1=G、2=S、3=D映射正确；同时确认SW1在关断位置时PWR_GATE与GND可靠断开。"
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P2",
+      "target": "BOARD",
+      "evidence": "PCB尺寸为48.0mm x 75.0mm，Dossier显示Holes(NPTH): 0，未见机械安装孔信息。",
+      "recommendation": "根据结构安装需求补充NPTH安装孔及禁布区，并在丝印层标注板号、极性标识（J_BAT正负）、开关方向等关键信息。"
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "INFO",
+      "target": "R2",
+      "evidence": "R2的mfg字段为'0805W8F1003T5E'，而其他电阻mfg字段多为阻值文本（如R1/R4为'100k'）；R2阻值显示为100k，LCSC为C149504。",
+      "recommendation": "统一BOM字段规范（型号/阻值/厂家料号分列），避免生产下单时产生歧义。"
+    }
+  ]
+}

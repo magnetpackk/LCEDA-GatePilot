@@ -39,9 +39,9 @@ class ProviderSpec:
     api_key_env: str = ""
     timeout_s: float = 120.0
     temperature: float = 0.0
-    max_tokens: int = 2048
+    max_tokens: int = 8192
     extra_headers: dict[str, str] = field(default_factory=dict)
-    reasoning_effort: str = "medium"
+    reasoning_effort: str = ""
     api_key_override: str | None = None
 
 
@@ -198,7 +198,13 @@ def spec_from_preset(vendor_id: str, model_override: str | None = None, timeout_
 
 def _http_post_json(url: str, headers: dict[str, str], payload: dict[str, Any], timeout_s: float) -> tuple[int, dict[str, str], dict[str, Any]]:
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", **headers}, method="POST")
+    req_headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": "LCEDA-GatePilot/0.1.0",
+        **headers,
+    }
+    req = urllib.request.Request(url, data=data, headers=req_headers, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=timeout_s) as resp:
             resp_headers = {k.lower(): v for k, v in resp.headers.items()}
@@ -257,12 +263,20 @@ def _call_openai_compat(spec: ProviderSpec, system_prompt: str, user_prompt: str
         ],
         "response_format": {"type": "json_object"},
     }
+    if spec.reasoning_effort:
+        payload["reasoning_effort"] = spec.reasoning_effort
     try:
         _, rh, body = _http_post_json(spec.base_url, headers, payload, spec.timeout_s)
     except _HttpFailure as exc:
-        # 部分 OpenAI 兼容网关不支持 response_format，降级去掉该字段重试一次
-        if exc.code == 400 and "response_format" in exc.body:
+        # 部分 OpenAI 兼容网关不支持 response_format / reasoning_effort，降级去掉对应字段重试一次
+        stripped = False
+        if exc.code == 400 and "response_format" in exc.body and "response_format" in payload:
             payload.pop("response_format", None)
+            stripped = True
+        if exc.code == 400 and "reasoning_effort" in exc.body and "reasoning_effort" in payload:
+            payload.pop("reasoning_effort", None)
+            stripped = True
+        if stripped:
             try:
                 _, rh, body = _http_post_json(spec.base_url, headers, payload, spec.timeout_s)
             except _HttpFailure as exc2:
@@ -480,7 +494,7 @@ def _call_local_cli(spec: ProviderSpec, system_prompt: str, user_prompt: str) ->
                 "read-only",
                 "--skip-git-repo-check",
                 "-c",
-                f'model_reasoning_effort="{spec.reasoning_effort}"',
+                f'model_reasoning_effort="{spec.reasoning_effort or "medium"}"',
             ]
             if spec.model and spec.model != "gpt-6.2-sol":
                 argv.extend(["-m", spec.model])

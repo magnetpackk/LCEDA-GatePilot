@@ -1,0 +1,56 @@
+{
+  "vendor_id": "ocgo_subq_savant_free",
+  "model": "subq-savant-1.4-free",
+  "returned_model": "subq-savant-1.4-free",
+  "status": "OK",
+  "parse_mode": "strict",
+  "verdict": "CONDITIONAL_PASS",
+  "summary": "未发现 P0 级问题；但存在需确认的机械/DFM 冲突、功放电源去耦不足、ADC 分压源阻抗偏高，以及 U3 使能脚与 RF 禁布区需复核。建议完成下列确认与整改后再放行。",
+  "findings": [
+    {
+      "category": "OTHER",
+      "severity": "P1",
+      "target": "U_MIC",
+      "evidence": "U_MIC 位于 (8.50,42.00)mm；NPTH_PAD a6129e7565cbaf8d 也位于 (8.50,42.00)mm，尺寸 3.00x3.00mm。",
+      "recommendation": "确认该 NPTH 是否为 U_MIC 的安装孔。若不是，应移动孔或器件，并检查 3mm 孔与 U_MIC 焊盘/本体的间距，避免钻孔破盘或装配干涉。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "U_AMP",
+      "evidence": "U_AMP.4 与 U_AMP.7 接 VSYS；VSYS 上现有 C1/C2/C3/C9，其中 C9 在 (45.50,28.50)mm，距 U_AMP (37.50,42.50)mm 约 16mm，未见紧邻功放的 VSYS 去耦。",
+      "recommendation": "在 U_AMP 的 VSYS 引脚附近增加 10uF + 100nF 去耦，并缩短电源与回流路径，降低音频功放开关噪声对电源的影响。",
+      "hallucinated": false
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P2",
+      "target": "VBAT_ADC",
+      "evidence": "VBAT_ADC 由 R5=200k（VBAT_SW 侧）与 R6=100k 分压，并接 C5=100nF 到 U1.5；分压源阻抗约 66.7k。",
+      "recommendation": "确认 ESP32 ADC 采样精度是否满足电池检测要求；必要时降低 R5/R6 阻值或增加缓冲，并核算电池电压范围与 ADC 量程。",
+      "hallucinated": false
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P2",
+      "target": "U3",
+      "evidence": "U3.1 接 V_PERIPH（DIR 高，A→B），U3.20 接 V_PERIPH；可见网络清单中未明确显示 U3.19/OE 的拉低连接（GND 列表被截断）。",
+      "recommendation": "确认 U3.19 已可靠接 GND 使能输出；若未接，应拉低并预留测试点，避免 74LVC245 输出高阻。",
+      "hallucinated": false
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "INFO",
+      "target": "BOARD",
+      "evidence": "Dossier 列出两个 PROHIBIT 区域，layer=12 MULTI，禁止 TRACK/COPPER/FILL/PLANE，is_rf=True；未给出坐标，无法核对 RF 禁布区内是否无铜。",
+      "recommendation": "导出禁布区多边形并运行 DRC；确认 ESP32 天线区域无铜、无走线、无器件，且禁布区边界满足模块天线净空要求。",
+      "hallucinated": false
+    }
+  ],
+  "hallucination_count": 0,
+  "latency_ms": 88614,
+  "error_message": "",
+  "raw_text": "{\n  \"schema_version\": \"review_finding_v1\",\n  \"verdict\": \"CONDITIONAL_PASS\",\n  \"summary\": \"未发现 P0 级问题；但存在需确认的机械/DFM 冲突、功放电源去耦不足、ADC 分压源阻抗偏高，以及 U3 使能脚与 RF 禁布区需复核。建议完成下列确认与整改后再放行。\",\n  \"findings\": [\n    {\n      \"category\": \"OTHER\",\n      \"severity\": \"P1\",\n      \"target\": \"U_MIC\",\n      \"evidence\": \"U_MIC 位于 (8.50,42.00)mm；NPTH_PAD a6129e7565cbaf8d 也位于 (8.50,42.00)mm，尺寸 3.00x3.00mm。\",\n      \"recommendation\": \"确认该 NPTH 是否为 U_MIC 的安装孔。若不是，应移动孔或器件，并检查 3mm 孔与 U_MIC 焊盘/本体的间距，避免钻孔破盘或装配干涉。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P2\",\n      \"target\": \"U_AMP\",\n      \"evidence\": \"U_AMP.4 与 U_AMP.7 接 VSYS；VSYS 上现有 C1/C2/C3/C9，其中 C9 在 (45.50,28.50)mm，距 U_AMP (37.50,42.50)mm 约 16mm，未见紧邻功放的 VSYS 去耦。\",\n      \"recommendation\": \"在 U_AMP 的 VSYS 引脚附近增加 10uF + 100nF 去耦，并缩短电源与回流路径，降低音频功放开关噪声对电源的影响。\"\n    },\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P2\",\n      \"target\": \"VBAT_ADC\",\n      \"evidence\": \"VBAT_ADC 由 R5=200k（VBAT_SW 侧）与 R6=100k 分压，并接 C5=100nF 到 U1.5；分压源阻抗约 66.7k。\",\n      \"recommendation\": \"确认 ESP32 ADC 采样精度是否满足电池检测要求；必要时降低 R5/R6 阻值或增加缓冲，并核算电池电压范围与 ADC 量程。\"\n    },\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P2\",\n      \"target\": \"U3\",\n      \"evidence\": \"U3.1 接 V_PERIPH（DIR 高，A→B），U3.20 接 V_PERIPH；可见网络清单中未明确显示 U3.19/OE 的拉低连接（GND 列表被截断）。\",\n      \"recommendation\": \"确认 U3.19 已可靠接 GND 使能输出；若未接，应拉低并预留测试点，避免 74LVC245 输出高阻。\"\n    },\n    {\n      \"category\": \"AUDIO_RF_LAYOUT\",\n      \"severity\": \"INFO\",\n      \"target\": \"BOARD\",\n      \"evidence\": \"Dossier 列出两个 PROHIBIT 区域，layer=12 MULTI，禁止 TRACK/COPPER/FILL/PLANE，is_rf=True；未给出坐标，无法核对 RF 禁布区内是否无铜。\",\n      \"recommendation\": \"导出禁布区多边形并运行 DRC；确认 ESP32 天线区域无铜、无走线、无器件，且禁布区边界满足模块天线净空要求。\"\n    }\n  ]\n}",
+  "sandbox_isolated": false
+}

@@ -1,0 +1,64 @@
+{
+  "vendor_id": "ocgo_iceman_free",
+  "model": "iceman-contributor-free",
+  "returned_model": "iceman-contributor-free",
+  "status": "OK",
+  "parse_mode": "strict",
+  "verdict": "CONDITIONAL_PASS",
+  "summary": "电源拓扑基本可工作，但存在锂电反接保护分工不清、串联肖特基压降影响3.0V LDO裕量，以及电池接口防呆/过流保护不足等问题，建议修改后复审。",
+  "findings": [
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "D1",
+      "evidence": "D1(PMEG3050BEP, C456148) 串联在 VBAT_SW(D1.2) 与 VSYS(D1.1) 之间；VSYS 为 U2(ME6211C30M5G-N, 3.0V LDO) 的输入(U2.1)。肖特基二极管在负载下存在压降，会压缩锂电池放电末期的 LDO 输入裕量。",
+      "recommendation": "评估 D1 是否仅用于反接/反灌保护：若必须保留反接保护，优先采用正确方向的 P-MOS 防反接方案以降低压降；若不需要反接保护，可用 0Ω 电阻替代并在原理图/BOM 中注明。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "Q1",
+      "evidence": "Q1(AO3401) 连接为 Q1.2=VBAT、Q1.3=VBAT_SW、Q1.1=PWR_GATE；R1(100k) 将 PWR_GATE 上拉至 VBAT，SW1.2 可将 PWR_GATE 切换到 GND(SW1.1)。该结构可实现开关控制，但在 J_BAT 反接时 P-MOS 体二极管可能形成导通路径，实际反接阻断主要依赖 D1。",
+      "recommendation": "明确 Q1 与 D1 的保护分工。若 Q1 需承担反接保护，请按防反接 P-MOS 典型方向复核管脚与电流方向；同时评估反接工况下 R1/R2/SW1 的漏电路径并完善保护策略。",
+      "hallucinated": false
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P2",
+      "target": "LDO_EN",
+      "evidence": "LDO_EN 网络由 R3(10k, 连接 VSYS) 与 R4(100k, 连接 GND) 分压后接入 U2.3(CE)，Dossier 中未见该网络连接到连接器、测试点或 MCU 控制引脚。",
+      "recommendation": "若需要外设电源关断或功耗控制，建议将 LDO_EN 引出至可控点或预留跳线/测试点；若为常开设计，请确认 ME6211 CE 电平与绝对最大额定，并在原理图标注设计意图。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "VBAT",
+      "evidence": "VBAT 网络从 J_BAT.1 直接连接到 Q1.2 与 R1.2，Dossier 中未见保险丝、PTC 或其他限流/短路保护器件。",
+      "recommendation": "建议在锂电池输入路径增加保险丝或可复位 PTC，并结合电池与负载能力评估过流/短路保护等级。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P2",
+      "target": "J_BAT",
+      "evidence": "J_BAT 为 2-pin 2.54mm 直插排针(HDR-TH_2P-P2.54-V-M, C36717)，Dossier 未提供丝印极性或防呆信息；电池接口存在误插/反接风险。",
+      "recommendation": "在丝印层清晰标注电池正负极，优先选用带防反插结构的电池连接器，并在装配说明中明确极性方向。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P2",
+      "target": "BOARD",
+      "evidence": "Dossier 显示 PCB 尺寸为 48.0mm x 75.0mm，但 Holes(NPTH)=0，未见安装孔信息。",
+      "recommendation": "与结构件确认是否需要安装孔/定位孔；如需要，补充 NPTH 并保证与铜皮、走线及器件保持安全间距。",
+      "hallucinated": false
+    }
+  ],
+  "hallucination_count": 0,
+  "latency_ms": 130230,
+  "error_message": "",
+  "raw_text": "{\n  \"schema_version\": \"review_finding_v1\",\n  \"verdict\": \"CONDITIONAL_PASS\",\n  \"summary\": \"电源拓扑基本可工作，但存在锂电反接保护分工不清、串联肖特基压降影响3.0V LDO裕量，以及电池接口防呆/过流保护不足等问题，建议修改后复审。\",\n  \"findings\": [\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P1\",\n      \"target\": \"D1\",\n      \"evidence\": \"D1(PMEG3050BEP, C456148) 串联在 VBAT_SW(D1.2) 与 VSYS(D1.1) 之间；VSYS 为 U2(ME6211C30M5G-N, 3.0V LDO) 的输入(U2.1)。肖特基二极管在负载下存在压降，会压缩锂电池放电末期的 LDO 输入裕量。\",\n      \"recommendation\": \"评估 D1 是否仅用于反接/反灌保护：若必须保留反接保护，优先采用正确方向的 P-MOS 防反接方案以降低压降；若不需要反接保护，可用 0Ω 电阻替代并在原理图/BOM 中注明。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P1\",\n      \"target\": \"Q1\",\n      \"evidence\": \"Q1(AO3401) 连接为 Q1.2=VBAT、Q1.3=VBAT_SW、Q1.1=PWR_GATE；R1(100k) 将 PWR_GATE 上拉至 VBAT，SW1.2 可将 PWR_GATE 切换到 GND(SW1.1)。该结构可实现开关控制，但在 J_BAT 反接时 P-MOS 体二极管可能形成导通路径，实际反接阻断主要依赖 D1。\",\n      \"recommendation\": \"明确 Q1 与 D1 的保护分工。若 Q1 需承担反接保护，请按防反接 P-MOS 典型方向复核管脚与电流方向；同时评估反接工况下 R1/R2/SW1 的漏电路径并完善保护策略。\"\n    },\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P2\",\n      \"target\": \"LDO_EN\",\n      \"evidence\": \"LDO_EN 网络由 R3(10k, 连接 VSYS) 与 R4(100k, 连接 GND) 分压后接入 U2.3(CE)，Dossier 中未见该网络连接到连接器、测试点或 MCU 控制引脚。\",\n      \"recommendation\": \"若需要外设电源关断或功耗控制，建议将 LDO_EN 引出至可控点或预留跳线/测试点；若为常开设计，请确认 ME6211 CE 电平与绝对最大额定，并在原理图标注设计意图。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P2\",\n      \"target\": \"VBAT\",\n      \"evidence\": \"VBAT 网络从 J_BAT.1 直接连接到 Q1.2 与 R1.2，Dossier 中未见保险丝、PTC 或其他限流/短路保护器件。\",\n      \"recommendation\": \"建议在锂电池输入路径增加保险丝或可复位 PTC，并结合电池与负载能力评估过流/短路保护等级。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P2\",\n      \"target\": \"J_BAT\",\n      \"evidence\": \"J_BAT 为 2-pin 2.54mm 直插排针(HDR-TH_2P-P2.54-V-M, C36717)，Dossier 未提供丝印极性或防呆信息；电池接口存在误插/反接风险。\",\n      \"recommendation\": \"在丝印层清晰标注电池正负极，优先选用带防反插结构的电池连接器，并在装配说明中明确极性方向。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P2\",\n      \"target\": \"BOARD\",\n      \"evidence\": \"Dossier 显示 PCB 尺寸为 48.0mm x 75.0mm，但 Holes(NPTH)=0，未见安装孔信息。\",\n      \"recommendation\": \"与结构件确认是否需要安装孔/定位孔；如需要，补充 NPTH 并保证与铜皮、走线及器件保持安全间距。\"\n    }\n  ]\n}",
+  "sandbox_isolated": false
+}

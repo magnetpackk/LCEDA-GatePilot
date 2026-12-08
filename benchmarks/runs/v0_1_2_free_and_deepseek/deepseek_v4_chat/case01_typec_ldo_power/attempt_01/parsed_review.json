@@ -1,0 +1,72 @@
+{
+  "vendor_id": "deepseek_v4_chat",
+  "model": "deepseek-chat",
+  "returned_model": "deepseek-flash",
+  "status": "OK",
+  "parse_mode": "strict",
+  "verdict": "CONDITIONAL_PASS",
+  "summary": "电源链路拓扑基本合理（VBAT→Q1 反接保护→D1 理想二极管→VSYS→ME6211 LDO→V_PERIPH），但存在 LDO 使能上拉缺失、LDO 输出电容与输入电容配置不当、Q1 栅极驱动依赖开关悬空等风险，需修正后方可投产。",
+  "findings": [
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "U2",
+      "evidence": "U2 为 ME6211C30M5G-N，LDO_EN 网络仅连接 R3.2、R4.1、U2.3；R3 另一端接 VSYS，R4 另一端接 GND，构成 VSYS 分压。若 R3=10k、R4=100k，则 EN 电压≈VSYS×100/110≈0.91×VSYS，看似可开启，但分压比设计意图不明且 EN 阈值未按数据手册核算，存在欠压关断或误关断风险。",
+      "recommendation": "按 ME6211 数据手册确认 EN 阈值（典型 1.5V 左右），将 R3/R4 改为明确的上拉（如 R3=100k 上拉至 VSYS、R4 不贴或改为 1M 下拉），或直接 EN 接 VSYS 经 100k 上拉，确保全 VBAT 范围内可靠使能。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "C4",
+      "evidence": "V_PERIPH 网络仅含 C4.1 与 U2.5，C4 为 10uF/1206。ME6211 要求输出电容 1uF 以上且 ESR 在稳定范围内，10uF 陶瓷通常可用，但需确认 C4 实际为 X5R/X7R 且额定电压≥6.3V；同时 VSYS 侧 C1/C2 各 47uF 并联共 94uF，上电浪涌与 LDO 输入阻抗匹配需评估。",
+      "recommendation": "确认 C4 介质与耐压（建议 X5R/X7R、10V 以上），并在 U2.1(VSYS) 就近保留 1uF 高频去耦；核对 C1/C2 并联后的浪涌电流对 J_BAT 与 Q1 的冲击。",
+      "hallucinated": false
+    },
+    {
+      "category": "PIN_STRAPPING",
+      "severity": "P1",
+      "target": "Q1",
+      "evidence": "Q1 为 AO3401 P-MOS，栅极 PWR_GATE 仅连接 R1.1 与 SW1.2；R1 另一端接 VBAT，SW1.1 接 GND。开关断开时栅极经 R1 上拉至 VBAT 使 Q1 关断，开关闭合时栅极拉低导通，逻辑正确；但 SW1 为机械开关，栅极无额外限流/滤波，长线或抖动时栅极电压可能悬浮或振荡。",
+      "recommendation": "在 PWR_GATE 与 VBAT 之间保留 R1=100k 上拉，并在栅极对 GND 增加 100nF 去抖电容（或串 1k 栅极电阻），确保开关抖动时 Q1 不反复通断。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "D1",
+      "evidence": "D1 为 PMEG3050BEP 肖特基，VBAT_SW 经 D1 到 VSYS，D1.2 接 VBAT_SW、D1.1 接 VSYS，方向正确；但 VSYS 同时由 Q1 漏极经 D1 供电，D1 正向压降在 0.3~0.5V 量级，大电流时损耗与发热需评估。",
+      "recommendation": "核算 VSYS 最大负载电流下 D1 的功耗与结温，必要时改用更低 VF 的理想二极管或并联肖特基，并确认 SOD-128 封装散热余量。",
+      "hallucinated": false
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P2",
+      "target": "BOARD",
+      "evidence": "Dossier 显示 Vias=0、Holes(NPTH)=0，但 J_BAT 与 SW1 为 THT 封装（HDR-TH_2P、SW-TH_3P），却无任何过孔/通孔统计，说明钻孔数据可能未导出或统计口径缺失，影响 DFM 钻孔与装配检查。",
+      "recommendation": "复核 PCB 钻孔文件与 NPTH/PTH 统计，确认 J_BAT、SW1 通孔已正确生成并在装配图中标注；补充过孔统计以完成 DFM 评审。",
+      "hallucinated": false
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P2",
+      "target": "R1",
+      "evidence": "R1 与 R2 均标注 lcsc=C149504（100k），但 R2 的 mfg 字段为 0805W8F1003T5E，与 R1 的 mfg=100k 不一致，同一 LCSC 编码对应两种描述，存在 BOM 歧义。",
+      "recommendation": "统一 R1/R2 的 mfg 与规格描述，确认两者均为 100k 0805 且 LCSC 编码一致，避免采购与贴片错料。",
+      "hallucinated": false
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "INFO",
+      "target": "VSYS",
+      "evidence": "VSYS 网络连接 C1.1、C2.1、C3.1、D1.1、R3.1、U2.1，去耦与输入电容齐全；但 C3 为 10uF 与 C1/C2 47uF 并联，容值梯度合理，未见明显缺失。",
+      "recommendation": "保持现有 VSYS 去耦布局，确保 C1/C2/C3 就近 U2.1 放置并良好接地。",
+      "hallucinated": false
+    }
+  ],
+  "hallucination_count": 0,
+  "latency_ms": 7065,
+  "error_message": "",
+  "raw_text": "{\"schema_version\":\"review_finding_v1\",\"verdict\":\"CONDITIONAL_PASS\",\"summary\":\"电源链路拓扑基本合理（VBAT→Q1 反接保护→D1 理想二极管→VSYS→ME6211 LDO→V_PERIPH），但存在 LDO 使能上拉缺失、LDO 输出电容与输入电容配置不当、Q1 栅极驱动依赖开关悬空等风险，需修正后方可投产。\",\"findings\":[{\"category\":\"POWER_RAIL\",\"severity\":\"P1\",\"target\":\"U2\",\"evidence\":\"U2 为 ME6211C30M5G-N，LDO_EN 网络仅连接 R3.2、R4.1、U2.3；R3 另一端接 VSYS，R4 另一端接 GND，构成 VSYS 分压。若 R3=10k、R4=100k，则 EN 电压≈VSYS×100/110≈0.91×VSYS，看似可开启，但分压比设计意图不明且 EN 阈值未按数据手册核算，存在欠压关断或误关断风险。\",\"recommendation\":\"按 ME6211 数据手册确认 EN 阈值（典型 1.5V 左右），将 R3/R4 改为明确的上拉（如 R3=100k 上拉至 VSYS、R4 不贴或改为 1M 下拉），或直接 EN 接 VSYS 经 100k 上拉，确保全 VBAT 范围内可靠使能。\"},{\"category\":\"POWER_RAIL\",\"severity\":\"P1\",\"target\":\"C4\",\"evidence\":\"V_PERIPH 网络仅含 C4.1 与 U2.5，C4 为 10uF/1206。ME6211 要求输出电容 1uF 以上且 ESR 在稳定范围内，10uF 陶瓷通常可用，但需确认 C4 实际为 X5R/X7R 且额定电压≥6.3V；同时 VSYS 侧 C1/C2 各 47uF 并联共 94uF，上电浪涌与 LDO 输入阻抗匹配需评估。\",\"recommendation\":\"确认 C4 介质与耐压（建议 X5R/X7R、10V 以上），并在 U2.1(VSYS) 就近保留 1uF 高频去耦；核对 C1/C2 并联后的浪涌电流对 J_BAT 与 Q1 的冲击。\"},{\"category\":\"PIN_STRAPPING\",\"severity\":\"P1\",\"target\":\"Q1\",\"evidence\":\"Q1 为 AO3401 P-MOS，栅极 PWR_GATE 仅连接 R1.1 与 SW1.2；R1 另一端接 VBAT，SW1.1 接 GND。开关断开时栅极经 R1 上拉至 VBAT 使 Q1 关断，开关闭合时栅极拉低导通，逻辑正确；但 SW1 为机械开关，栅极无额外限流/滤波，长线或抖动时栅极电压可能悬浮或振荡。\",\"recommendation\":\"在 PWR_GATE 与 VBAT 之间保留 R1=100k 上拉，并在栅极对 GND 增加 100nF 去抖电容（或串 1k 栅极电阻），确保开关抖动时 Q1 不反复通断。\"},{\"category\":\"POWER_RAIL\",\"severity\":\"P2\",\"target\":\"D1\",\"evidence\":\"D1 为 PMEG3050BEP 肖特基，VBAT_SW 经 D1 到 VSYS，D1.2 接 VBAT_SW、D1.1 接 VSYS，方向正确；但 VSYS 同时由 Q1 漏极经 D1 供电，D1 正向压降在 0.3~0.5V 量级，大电流时损耗与发热需评估。\",\"recommendation\":\"核算 VSYS 最大负载电流下 D1 的功耗与结温，必要时改用更低 VF 的理想二极管或并联肖特基，并确认 SOD-128 封装散热余量。\"},{\"category\":\"DFM_SILK_MASK\",\"severity\":\"P2\",\"target\":\"BOARD\",\"evidence\":\"Dossier 显示 Vias=0、Holes(NPTH)=0，但 J_BAT 与 SW1 为 THT 封装（HDR-TH_2P、SW-TH_3P），却无任何过孔/通孔统计，说明钻孔数据可能未导出或统计口径缺失，影响 DFM 钻孔与装配检查。\",\"recommendation\":\"复核 PCB 钻孔文件与 NPTH/PTH 统计，确认 J_BAT、SW1 通孔已正确生成并在装配图中标注；补充过孔统计以完成 DFM 评审。\"},{\"category\":\"BOM_SUPPLY\",\"severity\":\"P2\",\"target\":\"R1\",\"evidence\":\"R1 与 R2 均标注 lcsc=C149504（100k），但 R2 的 mfg 字段为 0805W8F1003T5E，与 R1 的 mfg=100k 不一致，同一 LCSC 编码对应两种描述，存在 BOM 歧义。\",\"recommendation\":\"统一 R1/R2 的 mfg 与规格描述，确认两者均为 100k 0805 且 LCSC 编码一致，避免采购与贴片错料。\"},{\"category\":\"SCHEMATIC_NETLIST\",\"severity\":\"INFO\",\"target\":\"VSYS\",\"evidence\":\"VSYS 网络连接 C1.1、C2.1、C3.1、D1.1、R3.1、U2.1，去耦与输入电容齐全；但 C3 为 10uF 与 C1/C2 47uF 并联，容值梯度合理，未见明显缺失。\",\"recommendation\":\"保持现有 VSYS 去耦布局，确保 C1/C2/C3 就近 U2.1 放置并良好接地。\"}]}",
+  "sandbox_isolated": false
+}

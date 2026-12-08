@@ -1,0 +1,56 @@
+{
+  "vendor_id": "ocgo_deepseek_v41_flash",
+  "model": "deepseek-v4.1-flash",
+  "returned_model": "deepseek-v4.1-flash",
+  "status": "OK",
+  "parse_mode": "strict",
+  "verdict": "CONDITIONAL_PASS",
+  "summary": "发现充电输入网络不明确、U_MIC 中心 NPTH 与连接器同位、电平转换供电域与去耦需复核；整体可制板但需修正/确认后放行。",
+  "findings": [
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "U_CHG",
+      "evidence": "Dossier 中 U_CHG 仅明确出现在 VBAT（U_CHG.3/U_CHG.4）连接，未列出任何 VSYS/5V 充电输入网络。",
+      "recommendation": "确认 TP4057 模块充电输入脚并接入 VSYS/5V（含输入电容与地回路），或在原理图中明确模块自带 USB 输入且仅 BAT/GND 外接。",
+      "hallucinated": false
+    },
+    {
+      "category": "OTHER",
+      "severity": "P1",
+      "target": "U_MIC",
+      "evidence": "NPTH_PAD 位于 (8.50,42.00)mm、尺寸 3.00x3.00mm，与 U_MIC 的放置坐标 (8.50,42.00)mm 完全重合。",
+      "recommendation": "复核该 3mm NPTH 是否为连接器安装孔；若不是，移出 U_MIC 本体/焊盘禁布区并保持孔壁到焊盘间距，避免装配干涉或焊接不良。",
+      "hallucinated": false
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P2",
+      "target": "U3",
+      "evidence": "U3 的 VCC/DIR 均接 V_PERIPH（U3.20/U3.1），而 A 侧输入来自 ESP_3V3 域（如 LCD_CS、LCD_DC、I2S_BCLK 等）；V_PERIPH 为 ME6211C30 的 3.0V 输出。",
+      "recommendation": "确认 74LVC245 在 VCC=3.0V 下接收 3.3V 输入的 VIH/绝对最大额定及上下电时序；必要时改用 3.3V 供电或加串联限流/电平转换。",
+      "hallucinated": false
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "INFO",
+      "target": "BOARD",
+      "evidence": "Dossier 列出两个 layer=12 的 PROHIBIT region，prohibit=['TRACK','COPPER','FILL','PLANE'] 且 is_rf=True。",
+      "recommendation": "确认 RF keepout 区域内无走线/铜皮/覆铜/平面，并复核 ESP32-S31-Zero 天线侧与板边/金属件的净空。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "ESP_3V3",
+      "evidence": "ESP_3V3 网络仅见 U1.16、R3/R9/R10/R11/R12/R13，Dossier 未列出该网络的本地去耦电容。",
+      "recommendation": "按 ESP32 模块要求确认 ESP_3V3 输出端已有足够本地去耦；若模块内部无电容，在载板上补充 1uF+100nF 靠近 U1.16。",
+      "hallucinated": false
+    }
+  ],
+  "hallucination_count": 0,
+  "latency_ms": 116543,
+  "error_message": "",
+  "raw_text": "{\n  \"schema_version\": \"review_finding_v1\",\n  \"verdict\": \"CONDITIONAL_PASS\",\n  \"summary\": \"发现充电输入网络不明确、U_MIC 中心 NPTH 与连接器同位、电平转换供电域与去耦需复核；整体可制板但需修正/确认后放行。\",\n  \"findings\": [\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P1\",\n      \"target\": \"U_CHG\",\n      \"evidence\": \"Dossier 中 U_CHG 仅明确出现在 VBAT（U_CHG.3/U_CHG.4）连接，未列出任何 VSYS/5V 充电输入网络。\",\n      \"recommendation\": \"确认 TP4057 模块充电输入脚并接入 VSYS/5V（含输入电容与地回路），或在原理图中明确模块自带 USB 输入且仅 BAT/GND 外接。\"\n    },\n    {\n      \"category\": \"OTHER\",\n      \"severity\": \"P1\",\n      \"target\": \"U_MIC\",\n      \"evidence\": \"NPTH_PAD 位于 (8.50,42.00)mm、尺寸 3.00x3.00mm，与 U_MIC 的放置坐标 (8.50,42.00)mm 完全重合。\",\n      \"recommendation\": \"复核该 3mm NPTH 是否为连接器安装孔；若不是，移出 U_MIC 本体/焊盘禁布区并保持孔壁到焊盘间距，避免装配干涉或焊接不良。\"\n    },\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P2\",\n      \"target\": \"U3\",\n      \"evidence\": \"U3 的 VCC/DIR 均接 V_PERIPH（U3.20/U3.1），而 A 侧输入来自 ESP_3V3 域（如 LCD_CS、LCD_DC、I2S_BCLK 等）；V_PERIPH 为 ME6211C30 的 3.0V 输出。\",\n      \"recommendation\": \"确认 74LVC245 在 VCC=3.0V 下接收 3.3V 输入的 VIH/绝对最大额定及上下电时序；必要时改用 3.3V 供电或加串联限流/电平转换。\"\n    },\n    {\n      \"category\": \"AUDIO_RF_LAYOUT\",\n      \"severity\": \"INFO\",\n      \"target\": \"BOARD\",\n      \"evidence\": \"Dossier 列出两个 layer=12 的 PROHIBIT region，prohibit=['TRACK','COPPER','FILL','PLANE'] 且 is_rf=True。\",\n      \"recommendation\": \"确认 RF keepout 区域内无走线/铜皮/覆铜/平面，并复核 ESP32-S31-Zero 天线侧与板边/金属件的净空。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P2\",\n      \"target\": \"ESP_3V3\",\n      \"evidence\": \"ESP_3V3 网络仅见 U1.16、R3/R9/R10/R11/R12/R13，Dossier 未列出该网络的本地去耦电容。\",\n      \"recommendation\": \"按 ESP32 模块要求确认 ESP_3V3 输出端已有足够本地去耦；若模块内部无电容，在载板上补充 1uF+100nF 靠近 U1.16。\"\n    }\n  ]\n}",
+  "sandbox_isolated": false
+}

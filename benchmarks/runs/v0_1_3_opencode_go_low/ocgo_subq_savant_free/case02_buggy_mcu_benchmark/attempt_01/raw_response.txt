@@ -1,0 +1,42 @@
+{
+  "schema_version": "review_finding_v1",
+  "verdict": "CONDITIONAL_PASS",
+  "summary": "整体拓扑（电池→P-FET 开关→肖特基→VSYS，VSYS 经 U2 生成 3.0V 外设域，ESP32 模块经 U3 做 IO 缓冲）基本合理，但存在若干需在投板前确认的问题：R7 物料未指定（LCSC=TBD）、充电器 U_CHG 无充电输入、ESP32 模块第 18 脚直接接电池电压、ESP_3V3 缺少去耦、以及 U3 并非真正的电平转换器。",
+  "findings": [
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P1",
+      "target": "R7",
+      "evidence": "Components Summary 中 R7 为 mfg=`24R`、lcsc=`TBD`；R7 与 R8 一起构成 BL_MID 背光串阻（BL_MID: R7.2, R8.1；R7.1 接 VSYS，R8.2 接 LCD_BL_A），阻值直接决定背光电流。",
+      "recommendation": "为 R7 指定明确的 MPN 与 LCSC 编号，并根据背光 LED 正向压降/额定电流核算 24Ω 阻值；若 R7、R8 为串联分压/限流，请确认总阻值与功耗余量。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "U_CHG",
+      "evidence": "网表中 U_CHG 仅出现 U_CHG.3 与 U_CHG.4，且都接到 VBAT；整个卷宗没有任何 5V/USB/VBUS 网络（VSYS 仅来自电池与 D1）。TP4057 作为充电器却看不到充电输入与地回路。",
+      "recommendation": "确认 U_CHG 的充电输入来源：如需板载充电，应增加 USB 5V/VBUS 网络至 TP4057 的 VCC 并加输入去耦、PROG 电阻与 GND；若充电由外部完成，应删除 U_CHG 或明确其为对外连接器并更正丝印/器件名。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "U1",
+      "evidence": "U1.18 接 VSYS（电池经 Q1/D1 后最高约 4.2V），而 U1.16 接 ESP_3V3（模块 3.3V 输出域，供 R3、R9–R13 上拉）。电池电压直接加在模块引脚上，需确认该脚为 5V/VIN 而非 3V3。",
+      "recommendation": "核对 ESP32-S31-Zero 引脚定义：确认第 18 脚为 5V/VIN 输入。若为 3V3 脚，直接施加 4.2V 会损坏模块，必须改为经稳压后再接；同时注意电池电压下降时模块内部 LDO 的压差余量可能导致 3.3V 掉压。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P2",
+      "target": "ESP_3V3",
+      "evidence": "ESP_3V3 网络上只有 U1.16、R3.1、R9.2、R10.2、R11.2、R12.2、R13.2，卷宗中没有任何电容接到该网络，而它是按键/编址上拉与 LDO 使能分压的基准电源。",
+      "recommendation": "在 U1.16 附近补充 1µF + 100nF 去耦电容到 GND，以抑制按键与 I2S 翻转时的电源噪声。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P2",
+      "target": "U3",
+      "evidence": "U3（SN74LVC245ADWR）的第 20 脚接 V_PERIPH（U2 输出 3.0V），A 侧输入（U3.2–U3.8 分别对应 LCD_SCLK/CS/DC/RST 与 I2S_BCLK/WS）来自 ESP 的 3.3V 域。74LVC245 为单电源收发器，并不提供真正的 3.3V→3.0V 电平转换，A 侧 3.3V 输入高于 VCC，B 侧输出高电平仅约 3.0V。",
+      "recommendation": "确认 ESP 3.3V 输入对 LVC 的 VIH 是否满足（LVC 输入耐压 5V，但输出高电平受 VCC 限制为 3.0V）；若 LCD/MIC 需要更高电平，建议改用双电源电平转换器（如 SN74LVC1T45/8T245），或让 U3 直接由 3.3V 供电并核对外设耐压。"
+    }
+  ]
+}

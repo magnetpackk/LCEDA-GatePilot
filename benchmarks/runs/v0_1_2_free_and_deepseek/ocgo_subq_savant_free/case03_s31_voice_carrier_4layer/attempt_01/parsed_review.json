@@ -1,0 +1,15 @@
+{
+  "vendor_id": "ocgo_subq_savant_free",
+  "model": "subq-savant-1.4-free",
+  "returned_model": "subq-savant-1.4-free",
+  "status": "PARSE_ERROR",
+  "parse_mode": "failed",
+  "verdict": "ERROR",
+  "summary": "",
+  "findings": [],
+  "hallucination_count": 0,
+  "latency_ms": 82116,
+  "error_message": "",
+  "raw_text": "",
+  "sandbox_isolated": false
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": "review_finding_v1",
+  "verdict": "PASS",
+  "summary": "卷宗所列电源网络与使能连接未见阻断性问题。丝印及阻焊间距需在生产文件中复核。",
+  "findings": [
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "INFO",
+      "target": "BOARD",
+      "evidence": "卷宗列出顶底层丝印及阻焊层，但未提供丝印至阻焊开窗间距、最小阻焊桥宽度或相应 DRC 结果。",
+      "recommendation": "投板前按板厂工艺规则复核生产文件。将侵入阻焊开窗的丝印移出开窗并留足间距，对不足最小宽度的阻焊桥调整开窗。"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "vendor_id": "devin_swe_flash",
+  "model": "swe-2-flash-high",
+  "returned_model": "",
+  "status": "TIMEOUT",
+  "parse_mode": "failed",
+  "verdict": "ERROR",
+  "summary": "",
+  "findings": [],
+  "hallucination_count": 0,
+  "latency_ms": 240312,
+  "error_message": "Devin CLI 超时 (240.0s)",
+  "raw_text": "",
+  "sandbox_isolated": true
+}

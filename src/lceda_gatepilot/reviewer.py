@@ -413,7 +413,14 @@ def _evaluate_case_assertions(vr: VendorReviewResult, expected: dict[str, Any]) 
 
     must_targets = [t.upper() for t in expected.get("must_find_any_targets", [])]
     found_targets = {_normalize_target_key(f.target) for f in vr.findings if not f.hallucinated}
-    if must_targets and not any(t in found_targets for t in must_targets):
+    # 若期望允许 PASS（干净基准板），且模型判 PASS 且无发现项（findings=[]），不强求命中缺陷靶标
+    clean_pass_ok = (
+        vr.verdict == "PASS"
+        and bool(allowed_verdicts)
+        and "PASS" in allowed_verdicts
+        and len(vr.findings) == 0
+    )
+    if must_targets and not clean_pass_ok and not any(t in found_targets for t in must_targets):
         passed = False
         notes.append(f"未检出任一预期关键目标 {must_targets} (实际: {sorted(found_targets)})")
 

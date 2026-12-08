@@ -1,0 +1,15 @@
+{
+  "vendor_id": "ocgo_deepseek_v41_flash",
+  "model": "deepseek-v4.1-flash",
+  "returned_model": "deepseek-v4.1-flash",
+  "status": "PARSE_ERROR",
+  "parse_mode": "failed",
+  "verdict": "ERROR",
+  "summary": "",
+  "findings": [],
+  "hallucination_count": 0,
+  "latency_ms": 175326,
+  "error_message": "输出未包含合法 findings 列表",
+  "raw_text": "{\n  \"schema_version\": \"review_finding_v1\",\n  \"verdict\": \"BLOCK\",\n  \"summary\": \"本板存在一处必然导致焊接失效的机械/DFM 缺陷（2.0mm 定位孔完全穿透 R7 焊盘），且背光无恒流方案、R7 无可用料号、VBAT 无储能电容、VBAT_ADC 采样点取在开关之后等问题，需整改并复审后方可投产。\",\n  \"findings\": [\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P0\",\n      \"target\": \"R7\",\n      \"evidence\": \"NPTH 孔 bug_g4_npth 位于 (39.50,5.05)，尺寸 2.00x2.00mm，其钻孔范围约 x∈[38.50,40.50]、y∈[4.05,6.05]；R7 为 R0805 封装",
+  "sandbox_isolated": false
+}

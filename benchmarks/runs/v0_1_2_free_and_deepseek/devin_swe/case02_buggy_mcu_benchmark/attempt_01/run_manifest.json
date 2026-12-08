@@ -1,0 +1,31 @@
+{
+  "run_id": "v0_1_2_free_and_deepseek",
+  "git_commit": "4475f63",
+  "gatepilot_version": "0.1.0",
+  "schema_version": "review_finding_v1",
+  "python_version": "3.13.8",
+  "eda_cli_version": "JLCEDA Pro 4.1.126.e878aa07",
+  "blind_mode": true,
+  "timeout_s": 360.0,
+  "vendor_id": "devin_swe",
+  "protocol": "local_devin",
+  "requested_model": "swe-2-1-high",
+  "returned_model": "",
+  "case_id": "case02_buggy_mcu_benchmark",
+  "case_path": "cases/case02_buggy_mcu_benchmark",
+  "attempt": 1,
+  "project_tree_sha256": "b627ec462b04c20a9ffb59f43ae94153be9bfff3cde569f35fe6c1aa56a501da",
+  "dossier_sha256": "02df0568044d4f43b01904328956966bda9985576bf9f67098eb998b9bca10bf",
+  "command_repro": "gatepilot bench --cases cases/case02_buggy_mcu_benchmark --vendors devin_swe --timeout 360 --blind",
+  "status": "TIMEOUT",
+  "parse_mode": "failed",
+  "verdict": "ERROR",
+  "hallucination_count": 0,
+  "assertion_passed": false,
+  "assertion_notes": [
+    "调用状态失败: TIMEOUT"
+  ],
+  "latency_ms": 360306,
+  "sandbox_isolated": true,
+  "error_message": "Devin CLI 超时 (360.0s)"
+}

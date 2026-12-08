@@ -1,0 +1,80 @@
+{
+  "vendor_id": "codex_sol",
+  "model": "gpt-6.2-sol",
+  "returned_model": "gpt-6.2-sol",
+  "status": "OK",
+  "parse_mode": "strict",
+  "verdict": "BLOCK",
+  "summary": "R7 附近的非镀通孔侵入 0805 器件名义占位，J_LCD 采购描述与 PCB 封装冲突。修正后需复核充电输入、电源电压和启动配置，方可放行。",
+  "findings": [
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P0",
+      "target": "R7",
+      "evidence": "R7 为顶层 R0805，中心位于 (38.50, 5.00) mm。直径 2.00 mm 的 NPTH 位于 (39.50, 5.05) mm，孔心距器件中心约 1.001 mm，孔边距器件中心仅约 0.001 mm，侵入器件名义占位。卷宗未提供焊盘轮廓，无法量化孔与焊盘的重叠量。",
+      "recommendation": "移动该 NPTH 或 R7，使成品孔避开器件本体、焊盘和钢网开口。在最终钻孔、铜层、阻焊及钢网输出中按板厂公差核验间距。",
+      "hallucinated": false
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P1",
+      "target": "J_LCD",
+      "evidence": "BOM 描述为 Liyu FPC-12P (13-k)，PCB 封装为 CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P，标识为 3.50 mm 间距的双排通孔连接器。器件安装在底层，角度为 180°。",
+      "recommendation": "用实际采购料及其机械图核对连接器形式、排数、节距、孔径和插接方向。统一物料与封装后，按底层装配视角逐针核对引脚编号和网络。",
+      "hallucinated": false
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P1",
+      "target": "R7",
+      "evidence": "R7 标为 24R、R0805、dnp=False，LCSC 字段为 TBD。R7 与 R8 通过 BL_MID 串接在 VSYS 与 LCD_BL_A 之间。",
+      "recommendation": "按背光最大电流核算 R7 的容差和功耗，选定可采购的 24 Ω、0805 料号并写入放行 BOM。核实额定功率和供货后，可与 R8 共用料号。",
+      "hallucinated": false
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "U_CHG",
+      "evidence": "U_CHG 标识为 TP4057-500mA，卷宗明确列出的 U_CHG.3 和 U_CHG.4 均接 VBAT。所列网络未显示充电输入，且 GND 连接清单有截断，无法核实另外两脚的接法。",
+      "recommendation": "以实物模块的引脚图逐一核对四个连接器焊盘，在完整原理图与网表中确认充电输入、回流以及 U_CHG.3 和 U_CHG.4 并接 VBAT 的依据。发现错接或漏接后同步修正原理图和 PCB。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "VSYS",
+      "evidence": "VBAT 通过 Q1 关联到 VBAT_SW，D1 的两端分别连接 VBAT_SW 与 VSYS。VSYS 同时接 U1.18、U2.1、U_AMP.4 和 U_AMP.7。卷宗未标注 D1 两脚的实际极性，也未给出 VSYS 的允许电压范围。",
+      "recommendation": "对照 D1 和 Q1 的实物引脚图核对导通方向，确认 U1、U2 和 U_AMP 各供电脚功能。在电池最高电压、最低工作电压和峰值负载下核验 VSYS 的电压范围与压降，并检查关机后的反向供电。",
+      "hallucinated": false
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "V_PERIPH",
+      "evidence": "U2 的料号为 ME6211C30M5G-N，其 5 脚经 V_PERIPH 同时给 J_LCD.9、U3.20 和 U_MIC.2 供电，U3.1 也接该网络。卷宗未给出这些负载的最低供电电压、峰值电流或逻辑电平要求。",
+      "recommendation": "按 U2 的实际输出规格及最坏压差计算 V_PERIPH 电压下限，逐项核对 LCD、U3 和麦克风的工作电压及逻辑电平裕量。在 LCD 初始化和音频工作时测量电源跌落，并按 U3 引脚定义确认 U3.1 所选的传输方向。",
+      "hallucinated": false
+    },
+    {
+      "category": "PIN_STRAPPING",
+      "severity": "P2",
+      "target": "U1",
+      "evidence": "U1.2、U1.4、U1.11、U1.12 和 U1.13 分别通过 100 kΩ 电阻上拉至 ESP_3V3，后三脚还连接按键。U1.15 经 PA_SD 连接 R17 和 U_AMP.5。卷宗仅给出模块焊盘号，未列出 GPIO 映射或启动采样要求。",
+      "recommendation": "依据实际装配模块的引脚表，将上述焊盘映射到 GPIO，检查是否涉及启动采样。验证各按键松开和按住时的冷启动与复位，并确认 PA_SD 在启动期间处于预期状态。",
+      "hallucinated": false
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "P2",
+      "target": "U1",
+      "evidence": "C9 是 VSYS 上的 100 nF 电容，其中心距 U1 中心约 35.7 mm。卷宗列出两处禁止走线及铺铜的 RF 区域，但未给出区域坐标、U1 天线方向、供电脚到电容的走线长度或回流路径。",
+      "recommendation": "在 PCB 源文件中按 U1.18 的焊盘位置检查 VSYS 去耦和接地回路，按模块要求补齐或调整就近去耦。将两处 RF 禁布区域与实际天线位置叠加，核验顶底层的走线和铜皮均满足模块天线净空要求。",
+      "hallucinated": false
+    }
+  ],
+  "hallucination_count": 0,
+  "latency_ms": 70404,
+  "error_message": "",
+  "raw_text": "{\n  \"schema_version\": \"review_finding_v1\",\n  \"verdict\": \"BLOCK\",\n  \"summary\": \"R7 附近的非镀通孔侵入 0805 器件名义占位，J_LCD 采购描述与 PCB 封装冲突。修正后需复核充电输入、电源电压和启动配置，方可放行。\",\n  \"findings\": [\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P0\",\n      \"target\": \"R7\",\n      \"evidence\": \"R7 为顶层 R0805，中心位于 (38.50, 5.00) mm。直径 2.00 mm 的 NPTH 位于 (39.50, 5.05) mm，孔心距器件中心约 1.001 mm，孔边距器件中心仅约 0.001 mm，侵入器件名义占位。卷宗未提供焊盘轮廓，无法量化孔与焊盘的重叠量。\",\n      \"recommendation\": \"移动该 NPTH 或 R7，使成品孔避开器件本体、焊盘和钢网开口。在最终钻孔、铜层、阻焊及钢网输出中按板厂公差核验间距。\"\n    },\n    {\n      \"category\": \"BOM_SUPPLY\",\n      \"severity\": \"P1\",\n      \"target\": \"J_LCD\",\n      \"evidence\": \"BOM 描述为 Liyu FPC-12P (13-k)，PCB 封装为 CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P，标识为 3.50 mm 间距的双排通孔连接器。器件安装在底层，角度为 180°。\",\n      \"recommendation\": \"用实际采购料及其机械图核对连接器形式、排数、节距、孔径和插接方向。统一物料与封装后，按底层装配视角逐针核对引脚编号和网络。\"\n    },\n    {\n      \"category\": \"BOM_SUPPLY\",\n      \"severity\": \"P1\",\n      \"target\": \"R7\",\n      \"evidence\": \"R7 标为 24R、R0805、dnp=False，LCSC 字段为 TBD。R7 与 R8 通过 BL_MID 串接在 VSYS 与 LCD_BL_A 之间。\",\n      \"recommendation\": \"按背光最大电流核算 R7 的容差和功耗，选定可采购的 24 Ω、0805 料号并写入放行 BOM。核实额定功率和供货后，可与 R8 共用料号。\"\n    },\n    {\n      \"category\": \"SCHEMATIC_NETLIST\",\n      \"severity\": \"P1\",\n      \"target\": \"U_CHG\",\n      \"evidence\": \"U_CHG 标识为 TP4057-500mA，卷宗明确列出的 U_CHG.3 和 U_CHG.4 均接 VBAT。所列网络未显示充电输入，且 GND 连接清单有截断，无法核实另外两脚的接法。\",\n      \"recommendation\": \"以实物模块的引脚图逐一核对四个连接器焊盘，在完整原理图与网表中确认充电输入、回流以及 U_CHG.3 和 U_CHG.4 并接 VBAT 的依据。发现错接或漏接后同步修正原理图和 PCB。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P1\",\n      \"target\": \"VSYS\",\n      \"evidence\": \"VBAT 通过 Q1 关联到 VBAT_SW，D1 的两端分别连接 VBAT_SW 与 VSYS。VSYS 同时接 U1.18、U2.1、U_AMP.4 和 U_AMP.7。卷宗未标注 D1 两脚的实际极性，也未给出 VSYS 的允许电压范围。\",\n      \"recommendation\": \"对照 D1 和 Q1 的实物引脚图核对导通方向，确认 U1、U2 和 U_AMP 各供电脚功能。在电池最高电压、最低工作电压和峰值负载下核验 VSYS 的电压范围与压降，并检查关机后的反向供电。\"\n    },\n    {\n      \"category\": \"POWER_RAIL\",\n      \"severity\": \"P1\",\n      \"target\": \"V_PERIPH\",\n      \"evidence\": \"U2 的料号为 ME6211C30M5G-N，其 5 脚经 V_PERIPH 同时给 J_LCD.9、U3.20 和 U_MIC.2 供电，U3.1 也接该网络。卷宗未给出这些负载的最低供电电压、峰值电流或逻辑电平要求。\",\n      \"recommendation\": \"按 U2 的实际输出规格及最坏压差计算 V_PERIPH 电压下限，逐项核对 LCD、U3 和麦克风的工作电压及逻辑电平裕量。在 LCD 初始化和音频工作时测量电源跌落，并按 U3 引脚定义确认 U3.1 所选的传输方向。\"\n    },\n    {\n      \"category\": \"PIN_STRAPPING\",\n      \"severity\": \"P2\",\n      \"target\": \"U1\",\n      \"evidence\": \"U1.2、U1.4、U1.11、U1.12 和 U1.13 分别通过 100 kΩ 电阻上拉至 ESP_3V3，后三脚还连接按键。U1.15 经 PA_SD 连接 R17 和 U_AMP.5。卷宗仅给出模块焊盘号，未列出 GPIO 映射或启动采样要求。\",\n      \"recommendation\": \"依据实际装配模块的引脚表，将上述焊盘映射到 GPIO，检查是否涉及启动采样。验证各按键松开和按住时的冷启动与复位，并确认 PA_SD 在启动期间处于预期状态。\"\n    },\n    {\n      \"category\": \"AUDIO_RF_LAYOUT\",\n      \"severity\": \"P2\",\n      \"target\": \"U1\",\n      \"evidence\": \"C9 是 VSYS 上的 100 nF 电容，其中心距 U1 中心约 35.7 mm。卷宗列出两处禁止走线及铺铜的 RF 区域，但未给出区域坐标、U1 天线方向、供电脚到电容的走线长度或回流路径。\",\n      \"recommendation\": \"在 PCB 源文件中按 U1.18 的焊盘位置检查 VSYS 去耦和接地回路，按模块要求补齐或调整就近去耦。将两处 RF 禁布区域与实际天线位置叠加，核验顶底层的走线和铜皮均满足模块天线净空要求。\"\n    }\n  ]\n}",
+  "sandbox_isolated": true
+}

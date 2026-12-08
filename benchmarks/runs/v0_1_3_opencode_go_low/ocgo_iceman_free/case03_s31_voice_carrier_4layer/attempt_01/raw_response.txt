@@ -1,0 +1,77 @@
+{
+  "schema_version": "review_finding_v1",
+  "verdict": "BLOCK",
+  "summary": "存在多处阻断性原理图/网络连接问题：电源开关与按键未形成有效回路、充电接口未接入、74LVC245控制脚悬空，当前版本不可直接投板。",
+  "findings": [
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P0",
+      "target": "SW1",
+      "evidence": "网络连接显示 PWR_GATE 仅连接 Q1.1、R1.1、SW1.2；SW1 为3脚滑动开关(SS-12D00-G3)但其余两脚未出现在任何网络中。同时 R1.2 接 VBAT、R1.1 接 PWR_GATE，Q1 为 AO3401 高侧PMOS，当前无有效导通/关断控制回路。",
+      "recommendation": "将 SW1 的另一固定脚按设计意图接入 GND 或 VBAT（常见做法：SW1 一端接 GND，另一端悬空/接 PWR_GATE），确保可将 Q1 栅极拉低导通并可可靠关断；复核开关选型与引脚定义。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P0",
+      "target": "SW2",
+      "evidence": "KEY_TALK 网络仅连接 R9.1、SW2.1、U1.13；SW2 其余引脚未出现在任何网络中，无法形成按键对地触发回路（R9.2 已上拉至 ESP_3V3）。",
+      "recommendation": "将 SW2 的公共/触点脚正确接入 GND（或按器件引脚定义接通 KEY_TALK 与 GND），并核对 MSK-03B 封装引脚映射。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P0",
+      "target": "SW3",
+      "evidence": "KEY_PWR 网络仅连接 R10.1、SW3.1、U1.12；SW3 其余引脚未出现在任何网络中，无法形成按键对地触发回路（R10.2 已上拉至 ESP_3V3）。",
+      "recommendation": "将 SW3 的公共/触点脚正确接入 GND，确保按下时 KEY_PWR 可被拉低；投板前做按键引脚实测确认。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P0",
+      "target": "SW4",
+      "evidence": "KEY_AUX 网络仅连接 R11.1、SW4.1、U1.11；SW4 其余引脚未出现在任何网络中，无法形成按键对地触发回路（R11.2 已上拉至 ESP_3V3）。",
+      "recommendation": "将 SW4 的公共/触点脚正确接入 GND，确保按下时 KEY_AUX 可被拉低；投板前做按键引脚实测确认。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P0",
+      "target": "U_CHG",
+      "evidence": "U_CHG(TP4057-500mA, 4P连接器)在网络中仅见 U_CHG.3、U_CHG.4 连接 VBAT；U_CHG.1、U_CHG.2 未出现在任何网络中，充电输入/地回路不完整。",
+      "recommendation": "按 TP4057 模块/连接器实际引脚定义补全 VIN 与 GND 连接（通常为 USB 5V 输入与 GND），并确认 VBAT 引脚方向与电流路径。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P0",
+      "target": "U3",
+      "evidence": "U3(SN74LVC245ADWR)网络中可见 U3.1/U3.20=V_PERIPH、U3.10=GND、U3.2-U3.8/U3.12-U3.18 已连接信号；但 U3.19(OE#)未出现在任何网络中，U3.9(A8)与 U3.11(B8)也未连接，存在输出使能不确定与输入悬空风险。",
+      "recommendation": "将 U3.19(OE#)明确下拉至 GND（若需常使能）或接入 MCU 控制脚；将未使用的 U3.9 通过电阻下拉/上拉到确定电平，U3.11 保持对应状态或按数据手册处理未用引脚。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "D1",
+      "evidence": "D1(PMEG3050BEP)连接为 D1.1=VSYS、D1.2=VBAT_SW；VBAT_SW 由 Q1.3 提供并经 R2/R5 连接。该路径在主供电上引入肖特基二极管压降，且与 Q1 理想导通路径并存时需确认是否为预期的防反/ORing 设计。",
+      "recommendation": "复核电源拓扑：若目标是低损耗供电，优先使用 Q1 作为主通路并评估 D1 是否仅作防反/背灌保护；若保留 D1，需评估压降对 VSYS（供 U1/U2/U_AMP）和电池续航的影响。"
+    },
+    {
+      "category": "PIN_STRAPPING",
+      "severity": "P2",
+      "target": "R17",
+      "evidence": "PA_SD 网络连接 R17.1、U1.15、U_AMP.5，R17 实物值为 10k(0805W8F1002T5E)且 R17.2 接 GND；这会使 U_AMP 的 SD 默认下拉。",
+      "recommendation": "确认 MAX98357A 的 SD 使能极性与上电默认状态是否符合系统需求；若需上电静音可保留，若需默认开启建议调整为上拉或由 U1 启动后控制。"
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P2",
+      "target": "BOARD",
+      "evidence": "PCB 尺寸为 48.00x75.00mm，但 NPTH 仅1个(位于 8.50,42.00mm，3.00x3.00mm)且与 U_MIC 位置重合；未见明显安装孔信息。",
+      "recommendation": "补充机械安装孔/定位孔（如有结构件需求），并确认该 NPTH 是否为麦克风声孔；若为声孔需在丝印/装配图中明确，避免与结构安装孔混淆。"
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "INFO",
+      "target": "BOARD",
+      "evidence": "Dossier 显示存在2个 PROHIBIT 区域（layer=12, prohibit 包含 TRACK/COPPER/FILL/PLANE, is_rf=True），但未提供其与 U1(ESP32-S31-Zero)天线区域的相对位置细节。",
+      "recommendation": "复核 RF keepout 是否覆盖 U1 模组天线净空区且在所有铜层/铺铜中生效；同时检查 U_AMP、I2S 走线与天线区域的隔离与回流路径。"
+    }
+  ]
+}

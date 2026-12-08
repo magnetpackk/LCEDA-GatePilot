@@ -1,0 +1,31 @@
+{
+  "run_id": "v0_1_2_free_and_deepseek",
+  "git_commit": "4475f63",
+  "gatepilot_version": "0.1.0",
+  "schema_version": "review_finding_v1",
+  "python_version": "3.13.8",
+  "eda_cli_version": "JLCEDA Pro 4.1.126.e878aa07",
+  "blind_mode": true,
+  "timeout_s": 180.0,
+  "vendor_id": "ocgo_subq_savant_free",
+  "protocol": "openai_compat",
+  "requested_model": "subq-savant-1.4-free",
+  "returned_model": "subq-savant-1.4-free",
+  "case_id": "case03_s31_voice_carrier_4layer",
+  "case_path": "cases/case03_s31_voice_carrier_4layer",
+  "attempt": 1,
+  "project_tree_sha256": "2965ec6a1240a9194f4016d820ae4f70820d4e420fbccebf747976d6b78de325",
+  "dossier_sha256": "5a47e92507957f0355735550dfdd4b133eb60cb6acbde73c8d0d974ccfe210e5",
+  "command_repro": "gatepilot bench --cases cases/case03_s31_voice_carrier_4layer --vendors ocgo_subq_savant_free --timeout 180 --blind",
+  "status": "PARSE_ERROR",
+  "parse_mode": "failed",
+  "verdict": "ERROR",
+  "hallucination_count": 0,
+  "assertion_passed": false,
+  "assertion_notes": [
+    "调用状态失败: PARSE_ERROR"
+  ],
+  "latency_ms": 82116,
+  "sandbox_isolated": false,
+  "error_message": ""
+}

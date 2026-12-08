@@ -1,0 +1,15 @@
+{
+  "vendor_id": "ocgo_iceman_free",
+  "model": "iceman-contributor-free",
+  "returned_model": "iceman-contributor-free",
+  "status": "PARSE_ERROR",
+  "parse_mode": "failed",
+  "verdict": "ERROR",
+  "summary": "",
+  "findings": [],
+  "hallucination_count": 0,
+  "latency_ms": 137729,
+  "error_message": "输出未包含合法 findings 列表",
+  "raw_text": "{\n  \"schema_version\": \"review_finding_v1\",\n  \"verdict\": \"CONDITIONAL_PASS\",\n  \"summary\": \"未发现可由卷宗直接证实的电源短路，但存在NPTH与U_MIC位置重叠、U3关键控制脚连接不可确认、U1供电电压适配需确认等问题，需在投板前闭环。\",\n  \"findings\": [\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P1\",\n      \"target\": \"U_MIC\",\n      \"evidence\": \"Dossier显示U_MIC位于TOP (8.50,42.00)mm；NPTH孔/焊盘a6129e7565cbaf8d位于(8.50,42.00)mm，尺寸3.00x3.00mm，与U_MIC坐标完全重合，存在机械/装配冲突风险。\",\n      \"recommendation\": \"核查U_MIC封装是否需要该NPTH开孔；若为安装孔请移位，若为器件定位孔请确认与CONN-TH_6P-P3.50_KEFA_KF2EDGSRMG-3.5-2X3P封装兼容并避免干涉焊盘/本体。\"\n    },\n    {\n      \"category\": \"DFM_SILK_MASK\",\n      \"severity\": \"P2\",\n      \"target\": \"BOARD\",\n      \"evidence\": \"Dossier中NPTH Holes/Slots仅列出1个孔a6129e7565cbaf8d (8.50,42.00)mm；PCB尺寸为48.00000051999999 x 74.99999986 mm。\",\n      \"recommendation\": \"评估48x75mm板的机械固定需求，补充足够数量与合理分布的安装孔/定位孔，并检查与器件及走线的安全间距。\"\n    },\n    {\n      \"category\": \"PIN_STRAPPING\",\n      \"severity\": \"P1\",\n      \"target\": \"U3\",\n      \"evidence\": \"U3(SN74LVC245ADWR, SOIC-20)在网表中可见连接为U3.1=V_PERIPH, U3.2=LCD_SCLK, U3.3=LCD_MOSI, U3.4=LCD_CS, U3.5=LCD_DC, U3.6=LCD_RST, U3.7=I2S_BCLK, U3.8=I2S_WS, U3.12=MIC_WS_3V, U3.13=MIC_SCK_3V, U3.14=LCD_RST_3V, U3.15=LCD_DC_3V, U3.16=LCD_CS_3V, U3.17=LCD_MOSI_3V, U3.18=",
+  "sandbox_isolated": false
+}

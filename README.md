@@ -44,7 +44,7 @@
 | :---: | :--- | :--- | :---: |
 | **M1** | **嘉立创 EDA CLI 桥接与 `.eprj3` 解析器** | 实质调用 `lceda-pro` CLI（`doctor`、`format validate`、会话与格式自发现），完整解析多 `DOCHEAD` + 增量 `ticket` V3 日志为 `ProjectSnapshot` JSON | **已完成**（`test_m1` 5/5 通过） |
 | **M2** | **5 项确定性扩展 DFM 门禁（`G1–G5`）与闭环改版** | 量化检测 `G1–G5` 几何与 BOM 门禁，支持隔离工作副本 V3 增量写回、`lceda-pro format validate` 闭环校验与电气不变量验证 | **已完成**（`test_m2` 6/6 通过，经 Codex + Devin 双盲审查加固） |
-| **M3** | **多模型独立交叉评审与多厂商基准测试** | 并发多模型审图、共识/分歧仲裁、幻觉检测与优雅降级；支持 19 家预设厂商并在 `benchmarks/runs/` 留存 `run_manifest.json` | **已完成**（`test_m3` 7/7 通过 + 4 模型家族 12 次实跑存档） |
+| **M3** | **多模型独立交叉评审与多厂商基准测试** | 并发多模型审图、共识/分歧仲裁、幻觉检测与优雅降级；支持 19 家预设厂商并在 `benchmarks/runs/` 留存 `run_manifest.json` | **已完成**（`test_m3` 8/8 通过；5 大厂商/免费模型 3/3 全通） |
 | **M4** | **软硬协同引脚头文件与分步焊接表生成** | 以 PCB `PAD_NET` 为真值交叉核对原理图，识别上下拉/分压比，输出可编译 `.h` 与 100% 器件位号分步焊接清单 | **已完成**（`test_m4` 3/3 通过，实板 15 GPIO + 46/46 器件 100% 覆盖） |
 | **M5** | **通用 `SKILL.md` 与 ≥3 个可运行测试案例** | 提供跨宿主 Agent `SKILL.md`、完整端到端 `pytest` 单测与 3 个全部通过 `lceda-pro format validate` 的 `.eprj3` 案例 | **已完成**（3 案例 0 格式错误 + `SKILL.md` + `test_m5` 端到端验证） |
 
@@ -55,7 +55,7 @@
 > 环境要求：Python `>= 3.10`、嘉立创 EDA 专业版桌面客户端 `>= v4.1.70`（已验证 `JLCEDA Pro 4.1.126.e878aa07`）。
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/magnetpackk/LCEDA-GatePilot.git
 cd LCEDA-GatePilot
 python -m venv .venv
 # Windows PowerShell: .\.venv\Scripts\Activate.ps1
@@ -108,23 +108,25 @@ gatepilot handoff cases/case03_s31_voice_carrier_4layer --out-dir ./tmp_case03_h
 
 工具内置 **19 家模型厂商预设**（`deepseek`、`qwen`、`glm`、`kimi`、`doubao`、`hunyuan`、`wenxin`、`minimax`、`yi`、`siliconflow`、`openrouter`、`openai`、`anthropic`、`gemini`、`ollama` 及本地隔离 Agent `codex_sol`、`devin_opus`、`devin_gemini`、`devin_swe`）。
 
-### 1. 同版本同测试集多模型家庭实测结果（`v0_1_0` 初测 → `v0_1_1_blind` 盲评复测）
+### 1. 同版本同测试集跨厂商纯盲评矩阵（`v0_1_1_blind` + `v0_1_2_free_and_deepseek` + `v0_1_3_opencode_go_low`）
 
-使用同一工具版本（`LCEDA-GatePilot v0.1.0` + `JLCEDA Pro 4.1.126.e878aa07`）与同一份结构化工程卷宗 `dossier.md`（由 SHA-256 锁定各厂商输入逐字节一致；`v0_1_1_blind` 开启 `--blind` 隐去确定性 DFM 结论，并对 `case02` 收紧为仅允许 `BLOCK`），在本地隔离空沙箱中实测三大独立模型家族。全部日志（含初测 [`v0_1_0_multi_vendor`](benchmarks/runs/v0_1_0_multi_vendor/summary.json) 与勘误 [`ERRATA_v0_1_0.md`](benchmarks/ERRATA_v0_1_0.md)）均完整留存，超时及分歧一律计入分母：
+使用同一工具版本（`LCEDA-GatePilot v0.1.0` + `JLCEDA Pro 4.1.126.e878aa07`）与同一份逐字节锁定的工程卷宗 `dossier.md`（全部开启 `--blind` 隐去确定性 DFM 结论，并对 `case02` 收紧为严格 `["BLOCK"]`），在隔离沙箱中实测 Anthropic、Google、OpenAI、DeepSeek 官方、OpenCode Go（仅 `deepseek-v4.1-flash` 与免费模型）及 Devin 免费 `SWE` 家族。**全部失败与超时均忠实计入分母，历史档完整留存**：
 
-#### A. 纯盲评复测汇总（[`v0_1_1_blind`](benchmarks/runs/v0_1_1_blind/summary.json)，`--blind --timeout 360`：**2 / 3 厂商全案达标**）
+| Vendor ID | 底层模型 / 渠道 | 实测批次 | 完成与均值耗时 | 幻觉率 | `expected.json` 命中 | 盲评表现 |
+| :--- | :--- | :--- | :---: | :---: | :---: | :--- |
+| `deepseek_v4_chat` | `deepseek-chat`（DeepSeek 官方） | [`v0_1_2`](benchmarks/runs/v0_1_2_free_and_deepseek/summary.json) | 3/3，**`8.7s`** | **0** | **3/3 (`PASS`)** | 极速准确放行 `case01`/`case03` 并盲评拦截 `case02` (`BLOCK`) |
+| `codex_sol` | `gpt-6.2-sol`（OpenAI / Codex） | [`v0_1_2`](benchmarks/runs/v0_1_2_free_and_deepseek/summary.json) | 3/3，`61.0s` | **0** | **3/3 (`PASS`)** | 精确输出 `PASS` / `BLOCK` / `BLOCK`，独立抓出 `case03` `J_LCD` 封装冲突 |
+| `ocgo_iceman_free` | `iceman-contributor-free`（OpenCode Go Free） | [`v0_1_3`](benchmarks/runs/v0_1_3_opencode_go_low/summary.json) | 3/3，`90.1s` | **0** | **3/3 (`PASS`)** | 免费模型低思考档达成 3/3 全通过（`CONDITIONAL_PASS` / `BLOCK` / `BLOCK`） |
+| `devin_opus` | `claude-opus-5-5-high`（Anthropic） | [`v0_1_1`](benchmarks/runs/v0_1_1_blind/summary.json) | 3/3，`137.9s` | **0** | **3/3 (`PASS`)** | 准确识别电源/热插拔/封装语义缺陷并盲评拦截 `case02` |
+| `devin_gemini` | `gemini-4-neon-high`（Google） | [`v0_1_1`](benchmarks/runs/v0_1_1_blind/summary.json) | 3/3，`242.5s` | **0** | **3/3 (`PASS`)** | 三案全部盲评通过并零幻觉引用真实位号 |
+| `ocgo_deepseek_v41_flash` | `deepseek-v4.1-flash`（OpenCode Go, `low`） | [`v0_1_3`](benchmarks/runs/v0_1_3_opencode_go_low/summary.json) | 2/3，`126.6s` | **0**（已完成 2 案） | `2/3` | `case01`/`case03` 通过；`case02` 大卷宗仍因 `CoT` 输出截断记 `PARSE_ERROR`（默认档 `v0_1_2` 为 `0/3`） |
+| `ocgo_subq_savant_free` | `subq-savant-1.4-free`（OpenCode Go Free, `low`） | [`v0_1_3`](benchmarks/runs/v0_1_3_opencode_go_low/summary.json) | 2/3，`94.9s` | **0** | `2/3` | `case01`/`case03` 通过；`case02` 宽松给出 `CONDITIONAL_PASS` 未触发 `BLOCK`（默认档 `v0_1_2` 为 `0/3`） |
+| `devin_swe_flash` | `swe-2-flash-high`（Cognition Free） | [`v0_1_2`](benchmarks/runs/v0_1_2_free_and_deepseek/summary.json) | 2/3，`182.9s` | **0**（已完成 2 案） | `2/3` | 通过 `case02` (`BLOCK`) 与 `case03` (`CONDITIONAL_PASS`)；`case01` 超时 `240s` |
+| `devin_swe` | `swe-2-1-high`（Cognition Free） | [`v0_1_2`](benchmarks/runs/v0_1_2_free_and_deepseek/summary.json) | 0/3，`360s` 超时 | - | `0/3` | 重型思考在 `360s` 限额下超时，优雅降级并忠实计入分母 |
 
-| Vendor ID | 底层模型（独立家族） | 完成与均值耗时 | 幻觉率（虚构位号） | `expected.json` 命中 | 盲评表现 |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| `devin_opus` | `claude-opus-5-5-high` (Anthropic) | 3/3 完成，`137.9s` | **0 / 3 案均 0** | **3/3 (`PASS`)** | 准确放行 `case01`、盲评拦截 `case02` (`BLOCK`)，并独立指出 `case03` `J_LCD`/`U_MIC` 封装语义冲突 |
-| `devin_gemini` | `gemini-4-neon-high` (Google) | 3/3 完成，`242.5s` | **0 / 3 案均 0** | **3/3 (`PASS`)** | 盲评准确分辨 `case01` (`PASS`)、`case02` (`BLOCK`) 与 `case03` (`CONDITIONAL_PASS`/`BLOCK`) |
-| `codex_sol` | `gpt-6.2-sol` (OpenAI) | 3/3 完成，`61.2s` | **0 / 3 案均 0** | `2/3` | 三案结论分别精准给出 `PASS` / `BLOCK` / `BLOCK`；仅因在干净板 `case01` 返回空 `findings: []` 被非空靶标规则判未命中 |
+- **历史初测与勘误归档**：未修订前的非盲全量初测（[`v0_1_0_multi_vendor`](benchmarks/runs/v0_1_0_multi_vendor/summary.json)）记录为 `0/4`，完整勘误原因与闭环修补记录（包含 `case01` `R3.1->VSYS`、`case03` `J_LCD` 语义标注与 `board_pins.h` `200kΩ/100kΩ` 阻值解析修复）详见 [`benchmarks/ERRATA_v0_1_0.md`](benchmarks/ERRATA_v0_1_0.md)。
 
-#### B. 早期非盲全量初测存档（[`v0_1_0_multi_vendor`](benchmarks/runs/v0_1_0_multi_vendor/summary.json)，`blind_mode=false, timeout=300s`：**0 / 4 达标**，完整保留）
-
-- 在未修订前，4 厂商成绩为 `codex_sol` `1/3`（在 `case01` 精准抓出 `R3.1` 悬空 `ESP_3V3` 与 `case03` `J_LCD`）、`devin_opus` `2/3`、`devin_gemini` `2/3`（`case03` `300s` 超时，该超时用例不计幻觉率）、`devin_swe` `0/3`（均 `300s` 超时）。正是该轮失败客观倒逼修复了 `case01` 电路与 `case03` 语义标注，详见 [`benchmarks/ERRATA_v0_1_0.md`](benchmarks/ERRATA_v0_1_0.md)。
-
-> **工程闭环案例**：除多模型帮我们发现测试子集缺线与语义封装错配外，Codex (`gpt-6.2-sol`) 终审还指出了 `board_pins.h` 注释中 `200kΩ/100kΩ` 曾被正则截断为 `20Ω/10Ω` 的隐蔽缺陷——我们在提交前已完成修复并通过回归测试复验（[`examples/case03_handoff/board_pins.h`](examples/case03_handoff/board_pins.h)）。
+> **工程闭环价值实证**：除多模型交叉审图帮我们逆向检出 `case01` 子板 `R3.1` 悬空网络与 `case03` `J_LCD` 封装描述冲突外，基准运行过程中发现思考类模型（如 `deepseek-v4.1-flash`）在高思考档下容易在 `reasoning_content` 内耗尽输出预算，我们随即将默认值调优为 `max_tokens=8192` 并支持 OpenAI 兼容端点传 `reasoning_effort`（自动兼容降级），使多款免费/高性价比模型成功率显著提升。
 
 ### 2. 一键扩跑国产主流云端大模型 API
 

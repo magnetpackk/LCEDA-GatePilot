@@ -1,0 +1,84 @@
+{
+  "schema_version": "review_finding_v1",
+  "verdict": "BLOCK",
+  "summary": "发现多处会导致功能失效的原理图/网络连接问题：电平转换器OE#未连接、主电源开关未接通、多个按键与充电模块输入引脚悬空；同时存在LCD连接器封装与器件类型不匹配及BOM待定项，需修复后复审。",
+  "findings": [
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P0",
+      "target": "U3",
+      "evidence": "U3(SN74LVC245ADWR)在网络连接中出现的引脚为1,2,3,4,5,6,7,8,12,13,14,15,16,17,18,20；其中U3.1接V_PERIPH(作为DIR)、U3.20接V_PERIPH(VCC)，但U3.19(OE#)未出现在任何网络中，处于悬空状态。",
+      "recommendation": "将U3.19(OE#)明确下拉到GND（或通过下拉电阻接GND）以确保总线输出使能；同时复核U3.10(GND)在原理图/网表中的连接完整性。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P0",
+      "target": "SW1",
+      "evidence": "SW1(SS-12D00-G3, 3脚滑动开关)仅SW1.2连接到PWR_GATE网络；SW1.1与SW1.3未出现在任何网络连接中。PWR_GATE当前连接Q1.1、R1.1、SW1.2，R1为100k到VBAT，缺少开关到GND的通路。",
+      "recommendation": "将SW1的另一固定端（SW1.1或SW1.3）连接到GND，使滑动开关可将PWR_GATE拉低/释放以控制Q1导通；未使用的固定端按机械/电气需求处理并在原理图中明确。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "SW2",
+      "evidence": "SW2(KEY_TALK, SW-SMD_MSK-03B)仅SW2.1连接到KEY_TALK网络；SW2其余引脚未出现在任何网络连接中，按键无法形成有效回路。",
+      "recommendation": "补全SW2的公共端/另一端网络连接（通常一端接KEY_TALK，另一端接GND），并确认引脚定义与封装方向一致。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "SW3",
+      "evidence": "SW3(KEY_PWR, SW-SMD_MSK-03B)仅SW3.1连接到KEY_PWR网络；SW3其余引脚未出现在任何网络连接中，按键无法形成有效回路。",
+      "recommendation": "补全SW3的公共端/另一端网络连接（通常一端接KEY_PWR，另一端接GND），并确认引脚定义与封装方向一致。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "SW4",
+      "evidence": "SW4(KEY_AUX, SW-SMD_MSK-03B)仅SW4.1连接到KEY_AUX网络；SW4其余引脚未出现在任何网络连接中，按键无法形成有效回路。",
+      "recommendation": "补全SW4的公共端/另一端网络连接（通常一端接KEY_AUX，另一端接GND），并确认引脚定义与封装方向一致。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "U_CHG",
+      "evidence": "U_CHG(TP4057-500mA, 4P连接器)仅U_CHG.3和U_CHG.4连接到VBAT网络；U_CHG.1与U_CHG.2未出现在任何网络连接中，充电输入/参考端未接入。",
+      "recommendation": "按TP4057模块实际引脚定义补全U_CHG.1/U_CHG.2的连接（通常为充电输入与GND），并在原理图中标注模块引脚映射以避免装配错误。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "U1",
+      "evidence": "U1(ESP32-S31-Zero, 18P连接器)在网络连接中出现的引脚为1-16,18；U1.17未出现在任何网络连接中。当前U1.16接ESP_3V3，U1.18接VSYS。",
+      "recommendation": "对照ESP32-S3-Zero/所用模块的18P引脚定义核对U1.17的功能并补齐连接；同时确认U1.16/U1.18的电源方向与电压等级（VSYS为电池开关后轨）是否符合模块要求。"
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P1",
+      "target": "J_LCD",
+      "evidence": "J_LCD器件信息标注为mfg=`Liyu FPC-12P (13-k)`，但封装为`CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P`（3.5mm 2x6P端子类封装），器件类型与封装形式不一致。",
+      "recommendation": "核实LCD实际接口形态（FPC插座还是端子排），将J_LCD的封装更换为与实物匹配的FPC连接器封装，并重新检查1-12脚位映射。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P2",
+      "target": "U3",
+      "evidence": "U3(SN74LVC245ADWR)的U3.9(A8)与U3.11(B8)未出现在任何网络连接中，处于未连接状态；同一器件其他A/B通道已用于LCD与I2S信号传输。",
+      "recommendation": "将未使用的U3输入引脚通过上拉/下拉固定到确定电平（通常接GND），避免LVC输入悬空引起额外功耗或噪声；未使用输出可悬空但需确认方向设置。"
+    },
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P2",
+      "target": "R7",
+      "evidence": "R7参数为24R，封装R0805，但lcsc字段为`TBD`（R8同为24R且lcsc为C17576）。",
+      "recommendation": "为R7补齐可采购的LCSC/厂商料号并与R8统一选型，完成BOM可制造性检查。"
+    },
+    {
+      "category": "OTHER",
+      "severity": "P2",
+      "target": "BOARD",
+      "evidence": "NPTH列表中存在`bug_g4_npth`(NPTH_PAD, (39.50,5.05)mm, 2.00x2.00mm)，位于R7(38.50,5.00)与R8(38.50,8.00)附近区域，孔位命名与位置存在异常风险。",
+      "recommendation": "核查该NPTH是否为设计意图；若非必要请删除或移位，并检查其与周边焊盘/走线/铜皮的机械与电气间距。"
+    }
+  ]
+}

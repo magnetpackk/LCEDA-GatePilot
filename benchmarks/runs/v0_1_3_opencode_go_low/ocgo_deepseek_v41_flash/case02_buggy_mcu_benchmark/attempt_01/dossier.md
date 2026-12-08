@@ -1,0 +1,96 @@
+# Hardware Review Dossier: Case02_Buggy_MCU_Benchmark
+- PCB BBox (mm): (0.0, 0.0, 48.00000051999999, 74.99999986)
+- Components PCB/SCH: 46 / 46
+- Vias: 174, Tracks: 935, Holes(NPTH): 2, Regions: 2
+- Active Layers: [(1, 'TOP', 'Top Layer'), (2, 'BOTTOM', 'Bottom Layer'), (3, 'TOP_SILK', 'Top Silkscreen Layer'), (4, 'BOT_SILK', 'Bottom Silkscreen Layer'), (5, 'TOP_SOLDER_MASK', 'Top Solder Mask Layer'), (6, 'BOT_SOLDER_MASK', 'Bottom Solder Mask Layer'), (7, 'TOP_PASTE_MASK', 'Top Paste Mask Layer'), (8, 'BOT_PASTE_MASK', 'Bottom Paste Mask Layer'), (9, 'TOP_ASSEMBLY', 'Top Assembly Layer'), (10, 'BOT_ASSEMBLY', 'Bottom Assembly Layer'), (11, 'OUTLINE', 'Board Outline Layer'), (12, 'MULTI', 'Multi-Layer'), (13, 'DOCUMENT', 'Document Layer'), (14, 'MECHANICAL', 'Mechanical Layer'), (47, 'HOLE', 'Hole Layer'), (48, 'COMPONENT_SHAPE', 'Component Shape Layer'), (49, 'COMPONENT_MARKING', 'Component Marking Layer'), (50, 'PIN_SOLDERING', 'Pin Soldering Layer'), (51, 'PIN_FLOATING', 'Pin Floating Layer'), (53, '3D_SHELL_OUTLINE', '3D Shell Outline Layer'), (54, '3D_SHELL_TOP', '3D Top Layer'), (55, '3D_SHELL_BOTTOM', '3D Bottom Layer'), (56, 'DRILL_DRAWING', 'Drill Drawing Layer'), (57, 'OTHER', 'Ratline Layer')]
+
+## Components Summary
+- `C1` (TOP, (17.00,5.00)mm, ang=0.0°): mfg=`47uF`, lcsc=`C96123`, fp=`C1206`, dnp=False
+- `C2` (TOP, (17.00,8.50)mm, ang=0.0°): mfg=`47uF`, lcsc=`C96123`, fp=`C1206`, dnp=False
+- `C3` (TOP, (31.50,2.00)mm, ang=0.0°): mfg=`10uF`, lcsc=`C14860`, fp=`C1206`, dnp=False
+- `C4` (TOP, (30.00,8.20)mm, ang=180.0°): mfg=`10uF`, lcsc=`C14860`, fp=`C1206`, dnp=False
+- `C5` (TOP, (38.50,22.00)mm, ang=0.0°): mfg=`100nF`, lcsc=`C1711`, fp=`C0805`, dnp=False
+- `C6` (TOP, (31.50,15.80)mm, ang=0.0°): mfg=`100nF`, lcsc=`C1711`, fp=`C0805`, dnp=False
+- `C7` (TOP, (13.50,26.50)mm, ang=0.0°): mfg=`100nF`, lcsc=`C1711`, fp=`C0805`, dnp=False
+- `C8` (TOP, (17.50,26.50)mm, ang=0.0°): mfg=`100nF`, lcsc=`C1711`, fp=`C0805`, dnp=False
+- `C9` (TOP, (45.50,28.50)mm, ang=90.0°): mfg=`CL21B104KBCNNNC`, lcsc=`C1711`, fp=`C0805`, dnp=False
+- `D1` (TOP, (24.50,5.00)mm, ang=0.0°): mfg=`PMEG3050BEP,115`, lcsc=`C456148`, fp=`SOD-128_L3.7-W2.5-LS4.7-RD`, dnp=False
+- `J_BAT` (TOP, (6.20,14.00)mm, ang=0.0°): mfg=`LiPo BAT_2P`, lcsc=`C36717`, fp=`HDR-TH_2P-P2.54-V-M`, dnp=False
+- `J_LCD` (BOTTOM, (25.00,13.10)mm, ang=180.0°): mfg=`Liyu FPC-12P (13-k)`, lcsc=`C9900022282`, fp=`CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P`, dnp=False
+- `Q1` (TOP, (24.50,9.50)mm, ang=0.0°): mfg=`AO3401`, lcsc=`C20634975`, fp=`SOT-23-3_L2.9-W1.6-P1.90-LS2.8-BR`, dnp=False
+- `Q2` (TOP, (38.50,11.50)mm, ang=0.0°): mfg=`AO3400A`, lcsc=`C20917`, fp=`SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR`, dnp=False
+- `R1` (TOP, (24.50,13.50)mm, ang=0.0°): mfg=`100k`, lcsc=`C149504`, fp=`R0805`, dnp=False
+- `R10` (TOP, (25.50,26.50)mm, ang=0.0°): mfg=`100k`, lcsc=`C149504`, fp=`R0805`, dnp=False
+- `R11` (TOP, (29.50,26.50)mm, ang=0.0°): mfg=`100k`, lcsc=`C149504`, fp=`R0805`, dnp=False
+- `R12` (TOP, (33.50,26.50)mm, ang=0.0°): mfg=`100k`, lcsc=`C149504`, fp=`R0805`, dnp=False
+- `R13` (TOP, (37.50,26.50)mm, ang=0.0°): mfg=`100k`, lcsc=`C149504`, fp=`R0805`, dnp=False
+- `R14` (TOP, (41.50,26.50)mm, ang=0.0°): mfg=`100k`, lcsc=`C149504`, fp=`R0805`, dnp=False
+- `R15` (TOP, (13.50,30.30)mm, ang=0.0°): mfg=`100k`, lcsc=`C149504`, fp=`R0805`, dnp=False
+- `R16` (TOP, (17.50,30.30)mm, ang=0.0°): mfg=`100k`, lcsc=`C149504`, fp=`R0805`, dnp=False
+- `R17` (TOP, (21.50,30.30)mm, ang=0.0°): mfg=`0805W8F1002T5E`, lcsc=`C38522`, fp=`R0805`, dnp=False
+- `R18` (TOP, (25.50,30.30)mm, ang=0.0°): mfg=`100k`, lcsc=`C149504`, fp=`R0805`, dnp=False
+- `R19` (TOP, (29.50,30.30)mm, ang=0.0°): mfg=`100k`, lcsc=`C149504`, fp=`R0805`, dnp=False
+- `R2` (TOP, (24.50,16.00)mm, ang=0.0°): mfg=`0805W8F1003T5E`, lcsc=`C149504`, fp=`R0805`, dnp=False
+- `R20` (TOP, (33.50,30.30)mm, ang=0.0°): mfg=`100k`, lcsc=`C149504`, fp=`R0805`, dnp=False
+- `R21` (TOP, (37.50,30.30)mm, ang=0.0°): mfg=`100k`, lcsc=`C149504`, fp=`R0805`, dnp=False
+- `R22` (TOP, (41.50,30.30)mm, ang=0.0°): mfg=`100k`, lcsc=`C149504`, fp=`R0805`, dnp=False
+- `R3` (TOP, (31.50,10.00)mm, ang=0.0°): mfg=`10k`, lcsc=`C38522`, fp=`R0805`, dnp=False
+- `R4` (TOP, (31.50,13.00)mm, ang=0.0°): mfg=`100k`, lcsc=`C149504`, fp=`R0805`, dnp=False
+- `R5` (TOP, (38.50,15.50)mm, ang=0.0°): mfg=`200k`, lcsc=`C17539`, fp=`R0805`, dnp=False
+- `R6` (TOP, (38.50,19.00)mm, ang=0.0°): mfg=`100k`, lcsc=`C149504`, fp=`R0805`, dnp=False
+- `R7` (TOP, (38.50,5.00)mm, ang=0.0°): mfg=`24R`, lcsc=`TBD`, fp=`R0805`, dnp=False
+- `R8` (TOP, (38.50,8.00)mm, ang=0.0°): mfg=`24R`, lcsc=`C17576`, fp=`R0805`, dnp=False
+- `R9` (TOP, (21.50,26.50)mm, ang=0.0°): mfg=`100k`, lcsc=`C149504`, fp=`R0805`, dnp=False
+- `SW1` (TOP, (21.50,45.50)mm, ang=0.0°): mfg=`SS-12D00-G3`, lcsc=`C22355741`, fp=`SW-TH_3P-L8.8-W3.9-P2.50_SS12D00G3`, dnp=False
+- `SW2` (TOP, (2.05,21.00)mm, ang=90.0°): mfg=`KEY_TALK`, lcsc=`C9900006581`, fp=`SW-SMD_MSK-03B`, dnp=False
+- `SW3` (TOP, (45.95,22.00)mm, ang=-90.0°): mfg=`KEY_PWR`, lcsc=`C9900006581`, fp=`SW-SMD_MSK-03B`, dnp=False
+- `SW4` (TOP, (45.95,9.00)mm, ang=-90.0°): mfg=`KEY_AUX`, lcsc=`C9900006581`, fp=`SW-SMD_MSK-03B`, dnp=False
+- `U1` (TOP, (36.25,63.00)mm, ang=90.0°): mfg=`ESP32-S31-Zero`, lcsc=`C9900078766`, fp=`CONN-TH_18P-P2.00_C9900078766`, dnp=False
+- `U2` (TOP, (31.50,5.50)mm, ang=0.0°): mfg=`ME6211C30M5G-N`, lcsc=`C403651`, fp=`SOT-23-5_L2.9-W1.6-P0.95-LS2.8-BL`, dnp=False
+- `U3` (BOTTOM, (20.50,36.50)mm, ang=90.0°): mfg=`SN74LVC245ADWR`, lcsc=`C571201`, fp=`SOIC-20_L12.8-W7.5-P1.27-LS10.3-BL`, dnp=False
+- `U_AMP` (TOP, (37.50,42.50)mm, ang=-90.0°): mfg=`MAX98357A`, lcsc=`C9900012194`, fp=`CONN-TH_7P-P2.54_C9900012194`, dnp=False
+- `U_CHG` (TOP, (6.20,5.50)mm, ang=0.0°): mfg=`TP4057-500mA`, lcsc=`C9900216472`, fp=`CONN-TH_A2547WV-4P`, dnp=False
+- `U_MIC` (TOP, (8.50,42.00)mm, ang=0.0°): mfg=`INMP441`, lcsc=`C9900022283`, fp=`CONN-TH_6P-P3.50_KEFA_KF2EDGSRMG-3.5-2X3P`, dnp=False
+
+## Nets & Pin Connections
+- `BL_MID`: R7.2, R8.1
+- `ESP_3V3`: R10.2, R11.2, R12.2, R13.2, R3.1, R9.2, U1.16
+- `GND`: C1.2, C2.2, C3.2, C4.2, C5.2, C6.2, C7.2, C8.2, C9.2, J_BAT.2, J_LCD.1, J_LCD.12, J_LCD.7, J_LCD.8, Q2.2, R14.2 ...(+31)
+- `I2S_BCLK`: R18.1, U1.14, U3.7, U_AMP.2
+- `I2S_DIN`: R20.1, U1.9, U_MIC.1
+- `I2S_DOUT`: R21.1, U1.1, U_AMP.3
+- `I2S_WS`: R19.1, U1.10, U3.8, U_AMP.1
+- `KEY_AUX`: R11.1, SW4.1, U1.11
+- `KEY_PWR`: R10.1, SW3.1, U1.12
+- `KEY_TALK`: R9.1, SW2.1, U1.13
+- `LCD_BL_A`: J_LCD.10, R8.2
+- `LCD_BL_K`: J_LCD.11, Q2.3
+- `LCD_BL_PWM`: Q2.1, R22.1, U1.3
+- `LCD_CS`: R12.1, U1.4, U3.4
+- `LCD_CS_3V`: J_LCD.5, U3.16
+- `LCD_DC`: R16.1, U1.8, U3.5
+- `LCD_DC_3V`: J_LCD.6, U3.15
+- `LCD_MOSI`: R15.1, U1.6, U3.3
+- `LCD_MOSI_3V`: J_LCD.3, U3.17
+- `LCD_RST`: R13.1, U1.2, U3.6
+- `LCD_RST_3V`: J_LCD.2, U3.14
+- `LCD_SCLK`: R14.1, U1.7, U3.2
+- `LCD_SCLK_3V`: J_LCD.4, U3.18
+- `LDO_EN`: R3.2, R4.1, U2.3
+- `MIC_SCK_3V`: U3.13, U_MIC.4
+- `MIC_WS_3V`: U3.12, U_MIC.5
+- `PA_SD`: R17.1, U1.15, U_AMP.5
+- `PWR_GATE`: Q1.1, R1.1, SW1.2
+- `VBAT`: J_BAT.1, Q1.2, R1.2, U_CHG.3, U_CHG.4
+- `VBAT_ADC`: C5.1, R5.2, R6.1, U1.5
+- `VBAT_SW`: D1.2, Q1.3, R2.1, R5.1
+- `VSYS`: C1.1, C2.1, C3.1, C9.1, D1.1, R7.1, U1.18, U2.1, U_AMP.4, U_AMP.7
+- `V_PERIPH`: C4.1, C6.1, C7.1, C8.1, J_LCD.9, U2.5, U3.1, U3.20, U_MIC.2
+
+## NPTH Holes / Slots
+- `a6129e7565cbaf8d` (NPTH_PAD): (8.50,42.00)mm size=3.00x3.00mm
+- `bug_g4_npth` (NPTH_PAD): (39.50,5.05)mm size=2.00x2.00mm
+
+## Regions (Keepout / Prohibit)
+- `PROHIBIT` layer=12 prohibit=['TRACK', 'COPPER', 'FILL', 'PLANE'] is_rf=True
+- `PROHIBIT` layer=12 prohibit=['TRACK', 'COPPER', 'FILL', 'PLANE'] is_rf=True

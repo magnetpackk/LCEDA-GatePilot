@@ -277,3 +277,42 @@ def test_cli_vendors_command(capsys) -> None:
     data = json.loads(captured.out)
     assert data["count"] >= 18
     assert "deepseek" in data["vendors"]
+
+
+def test_clean_pass_with_empty_findings_is_accepted_when_pass_allowed() -> None:
+    from lceda_gatepilot.reviewer import VendorReviewResult, _evaluate_case_assertions
+
+    vr_pass = VendorReviewResult(
+        vendor_id="strict_v",
+        model="m",
+        returned_model="m",
+        status="OK",
+        parse_mode="strict",
+        verdict="PASS",
+        summary="clean",
+        findings=[],
+        hallucination_count=0,
+    )
+    ok_clean, _ = _evaluate_case_assertions(
+        vr_pass,
+        {"allowed_verdicts": ["PASS", "CONDITIONAL_PASS"], "must_find_any_targets": ["U2"]},
+    )
+    assert ok_clean is True
+
+    # 当必须拦截 BLOCK 且目标不空时，不允许空 findings 蒙混过关
+    vr_blk = VendorReviewResult(
+        vendor_id="strict_v",
+        model="m",
+        returned_model="m",
+        status="OK",
+        parse_mode="strict",
+        verdict="BLOCK",
+        summary="blk",
+        findings=[],
+        hallucination_count=0,
+    )
+    ok_blk, _ = _evaluate_case_assertions(
+        vr_blk,
+        {"allowed_verdicts": ["BLOCK"], "must_find_any_targets": ["R7"]},
+    )
+    assert ok_blk is False

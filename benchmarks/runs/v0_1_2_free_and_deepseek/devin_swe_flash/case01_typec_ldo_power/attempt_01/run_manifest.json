@@ -1,0 +1,31 @@
+{
+  "run_id": "v0_1_2_free_and_deepseek",
+  "git_commit": "4475f63",
+  "gatepilot_version": "0.1.0",
+  "schema_version": "review_finding_v1",
+  "python_version": "3.13.8",
+  "eda_cli_version": "JLCEDA Pro 4.1.126.e878aa07",
+  "blind_mode": true,
+  "timeout_s": 240.0,
+  "vendor_id": "devin_swe_flash",
+  "protocol": "local_devin",
+  "requested_model": "swe-2-flash-high",
+  "returned_model": "",
+  "case_id": "case01_typec_ldo_power",
+  "case_path": "cases/case01_typec_ldo_power",
+  "attempt": 1,
+  "project_tree_sha256": "604e01c7df60847b57ec8fbc12fdb041f0e1b1c0d6957d5ab97d7e9a77ac7db5",
+  "dossier_sha256": "dffd7e6b0d48c69ba58124c7d19a5db7a9189a1b7acd2f601d48b3fa30a76662",
+  "command_repro": "gatepilot bench --cases cases/case01_typec_ldo_power --vendors devin_swe_flash --timeout 240 --blind",
+  "status": "TIMEOUT",
+  "parse_mode": "failed",
+  "verdict": "ERROR",
+  "hallucination_count": 0,
+  "assertion_passed": false,
+  "assertion_notes": [
+    "调用状态失败: TIMEOUT"
+  ],
+  "latency_ms": 240312,
+  "sandbox_isolated": true,
+  "error_message": "Devin CLI 超时 (240.0s)"
+}

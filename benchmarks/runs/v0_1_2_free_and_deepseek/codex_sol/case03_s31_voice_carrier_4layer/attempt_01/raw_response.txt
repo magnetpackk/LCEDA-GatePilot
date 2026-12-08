@@ -1,0 +1,63 @@
+{
+  "schema_version": "review_finding_v1",
+  "verdict": "BLOCK",
+  "summary": "J_LCD 的器件描述与 PCB 封装存在机械接口冲突，需在投板前核实实物与线序。电池低压工况、电源时序及天线禁布区也需补齐验证。",
+  "findings": [
+    {
+      "category": "BOM_SUPPLY",
+      "severity": "P0",
+      "target": "J_LCD",
+      "evidence": "器件描述为 Liyu FPC-12P (13-k)，PCB 封装为 CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P，即 3.50 mm 间距、2×6 排列的通孔封装。器件贴装面为 BOTTOM，旋转 180°。",
+      "recommendation": "用拟采购连接器图纸及 LCD 排线实物核对连接器类型、间距、排数、触点面、插入方向和 1 脚位置。统一 BOM 与 PCB 封装，再从底面装配视角逐脚核对 12 位线序，确认后放行。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "VSYS",
+      "evidence": "VBAT 经 Q1 接至 VBAT_SW，D1.2 接 VBAT_SW，D1.1 接 VSYS。VSYS 同时供给 U1.18、U2.1、U_AMP.4、U_AMP.7 及背光串联电阻 R7。U2 型号为 ME6211C30M5G-N。卷宗未给出最低电池工作电压、负载峰值或电源波形。",
+      "recommendation": "确认 D1 焊盘编号与实际极性，并按最低电池工作电压、Q1 导通压降、D1 正向压降及 U2 压差核算供电余量。在无线发射、音频峰值和背光全开叠加时测量 VSYS 与 V_PERIPH，依据实装器件的工作电压下限确定低电关断阈值。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "LDO_EN",
+      "evidence": "ESP_3V3 通过 10 kΩ 的 R3 接入 LDO_EN，LDO_EN 同时接 U2.3 和 100 kΩ 的 R4.1。R4.2 的连接在卷宗中不可见。U2 输出 V_PERIPH 为 U3、U_MIC 和 J_LCD 供电。",
+      "recommendation": "导出完整网表确认 R4.2 的连接。同步测量 ESP_3V3、LDO_EN 与 V_PERIPH 的冷启动、复位和关断波形，并检查 V_PERIPH 掉电时相连信号是否造成反向供电。若使能电平或时序超出器件要求，调整使能偏置及相连 GPIO 的启动状态。"
+    },
+    {
+      "category": "POWER_RAIL",
+      "severity": "P1",
+      "target": "U1",
+      "evidence": "U1.18 接 VSYS。卷宗列出的 VSYS 电容为 C1、C2、C3 和 C9。按器件中心坐标计算，最近的 C9 距 U1 中心约 35.7 mm，C9 容量为 100 nF。卷宗未提供实际供电回路长度或模块内部去耦信息。",
+      "recommendation": "在 PCB 中核对 U1.18 至最近 VSYS 电容及其地回路的实际走线，并在 U1 供电脚测量启动和无线发射瞬态。若模块内部去耦及现有载板布线无法满足供电要求，在 U1 电源与地引脚附近补充本地去耦，缩短回流路径。"
+    },
+    {
+      "category": "PIN_STRAPPING",
+      "severity": "P1",
+      "target": "U1",
+      "evidence": "KEY_TALK、KEY_PWR、KEY_AUX 分别接 U1.13、U1.12、U1.11，并各有 100 kΩ 电阻接 ESP_3V3。LCD_CS 与 LCD_RST 也有 100 kΩ 电阻接 ESP_3V3。卷宗只列出模块焊盘号，未提供对应的 GPIO 与启动采样功能。",
+      "recommendation": "以实装 ESP32-S31-Zero 模块的焊盘定义逐一核对 GPIO 和启动采样功能。若按键、LCD 或音频信号占用启动采样脚，校核复位采样窗口内的外部偏置和负载，并实测按键按住时的冷启动及复位。若电平不满足启动要求，调整偏置或更换 GPIO。"
+    },
+    {
+      "category": "SCHEMATIC_NETLIST",
+      "severity": "P1",
+      "target": "U3",
+      "evidence": "U3.1 与 U3.20 同接 V_PERIPH。LCD 与麦克风时钟信号分别接入 U3.2 至 U3.8，经 U3.12 至 U3.18 接出。U3.19 的连接在卷宗中不可见。",
+      "recommendation": "用完整原理图及网表核对 SN74LVC245ADWR 的方向脚和输出使能脚，确认 U3.19 具有确定电平。若需在外设电源建立前禁用输出，将输出使能与 V_PERIPH 的上电时序协调，并验证 LCD 与麦克风时钟方向。"
+    },
+    {
+      "category": "AUDIO_RF_LAYOUT",
+      "severity": "P1",
+      "target": "U1",
+      "evidence": "卷宗列出两个标记为 is_rf=True 的 PROHIBIT 区域，禁止 TRACK、COPPER、FILL、PLANE。区域只给出 layer=12，未给出边界坐标、双面覆盖结果或与 U1 天线的相对位置。",
+      "recommendation": "将实装模块的天线禁布范围叠加到 PCB 和制造层输出，逐层确认顶底走线、铺铜、过孔及邻近金属件均满足禁布要求，并检查模块天线与板边的位置关系。发现重叠时调整器件位置、布线或禁布边界后重跑 DRC。"
+    },
+    {
+      "category": "DFM_SILK_MASK",
+      "severity": "P1",
+      "target": "U_MIC",
+      "evidence": "唯一的 NPTH 位于 (8.50, 42.00) mm，尺寸为 3.00 × 3.00 mm，与 U_MIC 元件原点重合。U_MIC 使用 3.50 mm 间距的 2×3 通孔连接器封装。卷宗未给出麦克风声孔或连接器焊盘的相对坐标。",
+      "recommendation": "叠加实装麦克风模块机械图、封装焊盘和钻孔图，核对 NPTH 与焊盘的间距及其实际用途。若用于导声，按麦克风实际声孔坐标检查对准和装配遮挡。若孔与连接器结构或铜箔冲突，修订孔位后重新输出钻孔文件。"
+    }
+  ]
+}
