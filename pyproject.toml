@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lceda-gatepilot"
+version = "0.1.0"
+description = "AI-driven hardware pre-tapeout gatekeeper, closed-loop .eprj3 autofix, multi-vendor LLM reviewer, and firmware/assembly handoff generator for JLCEDA Pro."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+    {name = "LCEDA-GatePilot Contributors"}
+]
+keywords = ["easyeda", "lceda-pro", "eprj3", "pcb", "dfm", "ai-agent", "esp-idf"]
+dependencies = []
+
+[project.optional-dependencies]
+pixel = ["Pillow>=10.0.0"]
+dev = ["pytest>=8.0.0", "Pillow>=10.0.0"]
+
+[project.scripts]
+gatepilot = "lceda_gatepilot.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

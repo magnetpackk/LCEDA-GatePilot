@@ -1,0 +1,24 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual environments & caches
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Local IDE / OS artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Scratch / temporary generated verification files
+tmp_verify/
+*.tmp
