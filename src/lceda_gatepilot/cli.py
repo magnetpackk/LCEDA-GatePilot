@@ -12,6 +12,8 @@ from .autofix import run_autofix
 from .dfm_engine import RuleProfile, run_dfm_checks
 from .eda_bridge import EdaBridge, EdaBridgeError
 from .eprj3_parser import parse_eprj3_project
+from .llm_providers import VENDOR_PRESETS, spec_from_preset
+from .reviewer import run_multi_model_review, run_vendor_benchmark
 
 
 def _print_json(data: object) -> None:
@@ -192,6 +194,66 @@ def cmd_fix(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_vendors(_: argparse.Namespace) -> int:
+    _print_json({"count": len(VENDOR_PRESETS), "vendors": VENDOR_PRESETS})
+    return 0
+
+
+def _parse_vendor_specs(raw_vendors: str, timeout_s: float) -> list:
+    ids = [v.strip() for v in raw_vendors.split(",") if v.strip()]
+    if not ids:
+        raise ValueError("必须至少指定一个 --vendors 厂商 ID")
+    return [spec_from_preset(vid, timeout_s=timeout_s) for vid in ids]
+
+
+def cmd_review(args: argparse.Namespace) -> int:
+    proj_path = Path(args.project_dir)
+    if args.out:
+        _ensure_safe_output_file(Path(args.out), proj_path)
+    snap = parse_eprj3_project(proj_path)
+    prof = _load_rule_profile(args)
+    dfm_report = run_dfm_checks(snap, prof)
+    specs = _parse_vendor_specs(args.vendors, timeout_s=float(args.timeout))
+    rev = run_multi_model_review(
+        snap=snap,
+        specs=specs,
+        dfm_report=dfm_report,
+        blind=args.blind,
+        max_workers=int(args.max_workers),
+    )
+    payload = rev.to_dict()
+    if args.out:
+        op = Path(args.out)
+        op.parent.mkdir(parents=True, exist_ok=True)
+        op.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    _print_json(payload)
+    if rev.overall_verdict == "BLOCK":
+        return 1
+    if rev.overall_verdict == "INCOMPLETE":
+        return 2
+    return 0
+
+
+def cmd_bench(args: argparse.Namespace) -> int:
+    case_dirs = [Path(c) for c in args.cases]
+    for cdir in case_dirs:
+        if not cdir.is_dir():
+            raise FileNotFoundError(f"基准测试案例目录不存在：{cdir}")
+    specs = _parse_vendor_specs(args.vendors, timeout_s=float(args.timeout))
+    run_dir, summary = run_vendor_benchmark(
+        case_dirs=case_dirs,
+        specs=specs,
+        out_root=Path(args.out_root),
+        run_id=args.run_id,
+        blind=args.blind,
+        attempts=int(args.attempts),
+        max_workers=int(args.max_workers),
+    )
+    out = {"run_dir": run_dir.as_posix(), **summary}
+    _print_json(out)
+    return 0 if summary.get("qualified_vendors", 0) > 0 else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="gatepilot",
@@ -231,6 +293,30 @@ def build_parser() -> argparse.ArgumentParser:
     p_fix.add_argument("--force-overwrite", action="store_true", help="强制覆盖非空输出目录")
     p_fix.add_argument("--skip-cli-validate", action="store_true", help="显式跳过 lceda-pro format validate 调用")
     p_fix.set_defaults(func=cmd_fix)
+
+    p_ven = sub.add_parser("vendors", help="列出全部内置大模型与本地 Agent 厂商预设")
+    p_ven.set_defaults(func=cmd_vendors)
+
+    p_rev = sub.add_parser("review", help="并发调用多模型执行独立硬件评审并输出仲裁结论")
+    p_rev.add_argument("project_dir", help=".eprj3 工程目录")
+    p_rev.add_argument("--vendors", required=True, help="逗号分隔的厂商预设 ID，如 codex_sol,devin_opus")
+    p_rev.add_argument("--blind", action="store_true", help="隐去确定性 DFM 结论，纯盲评")
+    p_rev.add_argument("--profile", default=None, help="可选 RuleProfile JSON 配置文件")
+    p_rev.add_argument("--out", default=None, help="导出 MultiModelReviewReport JSON 路径")
+    p_rev.add_argument("--max-workers", type=int, default=4, help="最大并发数")
+    p_rev.add_argument("--timeout", type=float, default=180.0, help="单厂商超时秒数")
+    p_rev.set_defaults(func=cmd_review)
+
+    p_bch = sub.add_parser("bench", help="在同一工具版本与测试集上执行多厂商可复现评测并存档 manifest")
+    p_bch.add_argument("--cases", nargs="+", required=True, help="一个或多个 .eprj3 案例目录")
+    p_bch.add_argument("--vendors", required=True, help="逗号分隔的厂商预设 ID")
+    p_bch.add_argument("--out-root", default="benchmarks", help="评测归档根目录")
+    p_bch.add_argument("--run-id", default=None, help="自定义运行 ID")
+    p_bch.add_argument("--attempts", type=int, default=1, help="每案例尝试次数")
+    p_bch.add_argument("--blind", action="store_true", help="盲评模式（不向模型透露 DFM 结论）")
+    p_bch.add_argument("--max-workers", type=int, default=2, help="厂商并发数")
+    p_bch.add_argument("--timeout", type=float, default=240.0, help="单次调用超时秒数")
+    p_bch.set_defaults(func=cmd_bench)
 
     return parser
 
