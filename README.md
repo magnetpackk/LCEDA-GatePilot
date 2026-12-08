@@ -2,7 +2,7 @@
 
 `#嘉立创EDA AI生态热身赛`
 
-**LCEDA-GatePilot** 是一款直接面向**嘉立创 EDA 专业版 CLI（`lceda-pro`）**与 **`.eprj3` 文件夹化 V3 工程**的硬件开发闭环 Agent 工具链。它聚焦打样前后的“最后一公里”，将确定性几何质检、自动工程写回改版、多厂商大模型交叉审图与嵌入式固件/分步焊接交接文档串联成一条可复现、可审计、跨 AI 宿主的自动化工作流。
+**LCEDA-GatePilot** 是一款直接面向**嘉立创 EDA 专业版 CLI（`lceda-pro`，已验证 `v4.1.126`，最低要求 `>= v4.1.70`）**与 **`.eprj3` 文件夹化 V3 工程**的硬件开发闭环 Agent 工具链。它聚焦打样前后的“最后一公里”，将确定性几何质检、自动工程写回改版、多厂商大模型交叉审图与嵌入式固件/分步焊接交接文档串联成一条可复现、可审计、跨 AI 宿主的自动化工作流。
 
 ---
 
@@ -32,19 +32,21 @@
           benchmarks/runs/<vendor>/             handoff/<mcu>_pins.h + bringup_guide.md
 ```
 
-详细数据流与边界规范请参阅 [`docs/architecture.md`](docs/architecture.md)。
+详细数据流、多模型评审修订与格式契约请参阅 [`docs/architecture.md`](docs/architecture.md) 与 [`docs/adr_001_multi_model_arch_review.md`](docs/adr_001_multi_model_arch_review.md)。
 
 ---
 
 ## 三、目标验收表（Milestone & Acceptance Matrix）
 
-| 目标编号 | 核心模块 | 量化验收标准 | 当前进度 |
+> 注：研发里程碑编号为 `M1–M5`，扩展 DFM 门禁规则编号为 `G1–G5`。
+
+| 里程碑 | 核心模块 | 量化验收标准 | 当前进度 |
 | :---: | :--- | :--- | :---: |
-| **G1** | **嘉立创 EDA CLI 桥接与 `.eprj3` 解析器** | 实质调用 `lceda-pro` CLI（`doctor`、`format validate`、会话控制、`--mcp` 说明与 `--help`/`doc` 自发现），完整解析 `.eprj3`/`.esch2`/`.epcb2` 多 `DOCHEAD` 最终一致性日志为 `ProjectSnapshot` JSON | 规划立项中 |
-| **G2** | **5 项确定性扩展 DFM 门禁与闭环改版** | 量化检测丝印压焊盘、过孔至阻焊间距、RF `PROHIBIT` 净空、NPTH 孔边净空、BOM 立创 `C` 编号；支持工作副本 V3 增量写回修复并通过 `lceda-pro format validate` 0 错误复验 | 规划立项中 |
-| **G3** | **多模型独立交叉评审与多厂商基准测试** | 支持并发多模型审图、共识/分歧仲裁与单厂商故障降级；使用同一版本与同组测试案例在 `benchmarks/runs/` 留存可复现多厂商运行记录 | 规划立项中 |
-| **G4** | **软硬协同引脚头文件与分步焊接表生成** | 自动映射 MCU GPIO 网络/上下拉/分压与提示，输出可编译 `.h`（ESP-IDF/STM32/Arduino 模板）及 100% 器件位号分步焊接核对清单 | 规划立项中 |
-| **G5** | **通用 `SKILL.md` 与 ≥3 个可运行测试案例** | 提供跨宿主 Agent `SKILL.md`、完整 `pytest` 单测与 3 个梯度 `.eprj3` 实测案例（含真实 4 层底板闭环验证与实操演示视频） | 规划立项中 |
+| **M1** | **嘉立创 EDA CLI 桥接与 `.eprj3` 解析器** | 实质调用 `lceda-pro` CLI（`doctor`、`format validate`、会话控制、`--mcp` 说明与 `--help`/`doc` 自发现），完整解析 `.eprj3`/`.esch2`/`.epcb2` 多 `DOCHEAD` 最终一致性日志为 `ProjectSnapshot` JSON | 进行中 |
+| **M2** | **5 项确定性扩展 DFM 门禁（`G1–G5`）与闭环改版** | 量化检测丝印压焊盘、过孔至阻焊间距、RF `PROHIBIT` 净空（含 `POURED` 新鲜度）、NPTH 孔边净空、BOM 立创 `C` 编号；支持工作副本作用域精准 V3 增量写回与 `lceda-pro format validate` + 回归复验 | 待开展 |
+| **M3** | **多模型独立交叉评审与多厂商基准测试** | 支持并发多模型审图、共识/分歧仲裁、幻觉检测与单厂商故障降级；使用同一版本与同组测试案例在 `benchmarks/runs/` 留存可复现多厂商运行记录 | 待开展 |
+| **M4** | **软硬协同引脚头文件与分步焊接表生成** | 以 PCB `PAD_NET` 为真值并交叉核对原理图，自动映射 MCU GPIO 网络/上下拉/分压与提示，输出可编译 `.h`（ESP-IDF/STM32/Arduino 模板）及 100% 器件位号分步焊接核对清单 | 待开展 |
+| **M5** | **通用 `SKILL.md` 与 ≥3 个可运行测试案例** | 提供跨宿主 Agent `SKILL.md`、完整 `pytest` 单测与 3 个梯度 `.eprj3` 实测案例（含真实 4 层底板闭环验证与实操演示视频） | 待开展 |
 
 ---
 
