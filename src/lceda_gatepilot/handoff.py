@@ -11,6 +11,7 @@ from typing import Any
 
 from . import __version__
 from .models import ComponentInfo, ProjectSnapshot
+from .wish import ensure_writable_artifacts, find_writable_journey, update_journey_stage
 
 
 ALLOWED_TEMPLATES = ("esp-idf", "stm32-hal", "arduino")
@@ -54,6 +55,8 @@ class HandoffResult:
     sch_pcb_diff_warnings: list[str] = field(default_factory=list)
     power_rails: list[str] = field(default_factory=list)
     pin_mappings: list[PinMappingEntry] = field(default_factory=list)
+    selftest_path: str = ""
+    troubleshooting_path: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -311,6 +314,236 @@ def _classify_soldering_stages(
     return stages, dnp_list
 
 
+def _c_string(text: str) -> str:
+    escapes = {char: f"\\{char:03o}" for char in range(32)}
+    escapes.update({ord('"'): r'\"', ord("\\"): r"\\", 127: r"\177"})
+    return '"' + text.translate(escapes) + '"'
+
+
+def _render_bringup_selftest(
+    snap: ProjectSnapshot,
+    mcu: ComponentInfo,
+    template: str,
+    pin_entries: list[PinMappingEntry],
+) -> tuple[str, str]:
+    """Generate factory bring-up self-test firmware skeleton using macros from board_pins.h."""
+    active = [p for p in pin_entries if p.macro_name and p.c_pin_expr]
+    adc_pins = [p for p in active if p.divider_info or "ADC" in p.net.upper() or "ADC" in p.default_fn.upper()]
+    btn_pins = [
+        p
+        for p in active
+        if any(k in p.net.upper() for k in ("KEY", "BTN", "SW"))
+        or any(d.upper().startswith(("SW", "K")) for d in p.connected_devices)
+    ]
+    led_pins = [p for p in active if any(k in p.net.upper() for k in ("LED", "RGB", "WS2812"))]
+    other_pins = [p for p in active if p not in adc_pins and p not in btn_pins and p not in led_pins]
+    project_name = _c_string(snap.project_name)
+
+    filename = "bringup_selftest.ino" if template == "arduino" else "bringup_selftest.c"
+    lines: list[str] = [
+        "/*",
+        f" * {snap.project_name.replace('*/', '* /')} - 出厂硬件上电自检骨架程序 (S7)",
+        f" * 绑定主板指纹: {snap.project_tree_sha256} (MCU: {mcu.designator})",
+        f" * 模板类型: {template}",
+        " * 使用方法: 与同目录 board_pins.h 一起放入工程源码编译烧录，打开串口监视器查看自检输出。",
+        " */",
+        "",
+        '#include "board_pins.h"',
+        "#include <stdio.h>",
+        "",
+    ]
+
+    if template == "esp-idf":
+        lines.extend(
+            [
+                '#include "driver/gpio.h"',
+                '#include "freertos/FreeRTOS.h"',
+                '#include "freertos/task.h"',
+                "",
+                "static void gatepilot_log_gpio_inventory(void) {",
+                f'    printf("\\n=== %s 硬件 Bring-Up 自检开始 ===\\n", {project_name});',
+            ]
+        )
+        for p in active:
+            lines.append(
+                f'    printf("[PIN] {p.macro_name} -> GPIO=%d (NET=%s)\\n", (int){p.macro_name}, {_c_string(p.net)});'
+            )
+        lines.extend(["}", ""])
+
+        lines.append("static void gatepilot_test_inputs_and_adc(void) {")
+        for p in btn_pins:
+            devices = ", ".join(p.connected_devices) or "按键"
+            comment = f"按键检测: {p.net} (外接 {devices})".replace("*/", "* /")
+            lines.extend(
+                [
+                    f"    /* {comment} */",
+                    f"    gpio_reset_pin({p.macro_name});",
+                    f"    gpio_set_direction({p.macro_name}, GPIO_MODE_INPUT);",
+                    f"    gpio_set_pull_mode({p.macro_name}, GPIO_PULLUP_ONLY);",
+                    f'    printf("[KEY] {p.macro_name} 当前电平=%d (请手按测试是否翻转)\\n", gpio_get_level({p.macro_name}));',
+                ]
+            )
+        for p in adc_pins:
+            if p.divider_info:
+                scale = float(p.divider_info["scale"])
+                source_rail = _c_string(p.divider_info["source_rail"])
+                lines.extend(
+                    [
+                        f"    /* ADC 分压采样子系统: {p.divider_info['r_top']} / {p.divider_info['r_bot']} -> 倍率 {scale:.4f}x */",
+                        f"    const float {p.macro_name}_SCALE = {scale:.4f}f;",
+                        f'    printf("[ADC] {p.macro_name} 实板分压还原系数=%.4f (源电源轨=%s)\\n", {p.macro_name}_SCALE, {source_rail});',
+                    ]
+                )
+            else:
+                lines.append(f'    printf("[ADC] {p.macro_name} 已就绪 (请接标准电压验证采样)\\n");')
+        for p in led_pins:
+            lines.extend(
+                [
+                    f"    gpio_reset_pin({p.macro_name});",
+                    f"    gpio_set_direction({p.macro_name}, GPIO_MODE_OUTPUT);",
+                    f"    gpio_set_level({p.macro_name}, 1);",
+                    f'    printf("[LED] {p.macro_name} 已拉高，请确认板载灯亮起\\n");',
+                ]
+            )
+        for p in other_pins[:8]:
+            comment = f"待外设联调引脚: {p.macro_name} ({p.net}) -> {p.c_pin_expr}".replace("*/", "* /")
+            lines.append(f"    /* {comment} */")
+        lines.extend(
+            [
+                "}",
+                "",
+                "void gatepilot_bringup_selftest_run(void) {",
+                "    gatepilot_log_gpio_inventory();",
+                "    gatepilot_test_inputs_and_adc();",
+                '    printf("=== Bring-Up 基础诊断完成，请逐项确认串口回显 ===\\n");',
+                "}",
+                "",
+            ]
+        )
+    elif template == "arduino":
+        lines.extend(
+            [
+                "#include <Arduino.h>",
+                "",
+                "void setup() {",
+                "    Serial.begin(115200);",
+                "    delay(300);",
+                f'    Serial.println({_c_string(f"=== {snap.project_name} Arduino Bring-Up Selftest ===")});',
+            ]
+        )
+        for p in btn_pins:
+            lines.append(f"    pinMode({p.macro_name}, INPUT_PULLUP);")
+        for p in led_pins:
+            lines.append(f"    pinMode({p.macro_name}, OUTPUT);")
+        for p in adc_pins:
+            if p.divider_info:
+                scale = float(p.divider_info["scale"])
+                lines.append(f'    Serial.print("[ADC] {p.macro_name} scale="); Serial.println({scale:.4f}f, 4);')
+        lines.extend(["}", "", "void loop() {"])
+        for p in btn_pins:
+            lines.append(f'    Serial.print("{p.macro_name}="); Serial.print(digitalRead({p.macro_name})); Serial.print(" ");')
+        lines.extend(
+            [
+                '    Serial.println("");',
+                "    delay(500);",
+                "}",
+                "",
+            ]
+        )
+    else:  # stm32-hal
+        lines.extend(
+            [
+                "void gatepilot_bringup_selftest_run(void) {",
+                f'    printf("=== %s STM32 Bring-Up Selftest ===\\n", {project_name});',
+            ]
+        )
+        for p in active:
+            lines.append(
+                f'    printf("[PIN] {p.macro_name} -> %u (NET=%s)\\n", (unsigned){p.macro_name}, {_c_string(p.net)});'
+            )
+        for p in adc_pins:
+            if p.divider_info:
+                scale = float(p.divider_info["scale"])
+                lines.append(f'    printf("[ADC] {p.macro_name} 实板分压还原倍率=%.4f\\n", {scale:.4f}f);')
+        lines.extend(["}", ""])
+
+    return filename, "\n".join(lines)
+
+
+def _guess_expected_rail_voltage(rail: str) -> tuple[str, str]:
+    u = rail.upper()
+    if any(k in u for k in ("5V", "VBUS", "USB")):
+        return "4.75 V ~ 5.25 V（USB 正常区间）", "未接稳压前先测对 GND 阻值应 > 100 Ω"
+    if any(k in u for k in ("VBAT", "VSYS", "BATT")):
+        return "3.50 V ~ 4.25 V（单节锂电池区间）", "确认正负极切勿反接"
+    if any(k in u for k in ("3V3", "3.3", "3V0", "3.0")):
+        return "2.95 V ~ 3.38 V（依据实际 LDO 型号为 3.0V 或 3.3V）", "先不插主控模块，实测空载稳压合格再装主控"
+    return "按原理图设计值实测核对", "断电状态下对 GND 二极管档不应直接蜂鸣短路"
+
+
+def _render_troubleshooting_guide(
+    snap: ProjectSnapshot,
+    mcu: ComponentInfo,
+    mcu_part: str,
+    power_rails: list[str],
+    pin_entries: list[PinMappingEntry],
+    dnp_list: list[ComponentInfo],
+) -> str:
+    lines: list[str] = [
+        f"# {snap.project_name} — 万用表分段排查与整机总装指南（S8）",
+        "",
+        f"- **工程指纹 SHA-256**：`{snap.project_tree_sha256}`",
+        f"- **主控基准**：`{mcu.designator}` (`{mcu_part}`)",
+        f"- **暂不焊接件（DNP）**：{', '.join(c.designator for c in dnp_list) or '无'}",
+        "",
+        "## 一、上电前断电自检与实测电压对照表（新手保命关卡）",
+        "",
+        "> 每次焊完一个阶段或准备插电脑前，先用数字万用表打到 **通断蜂鸣档 / 二极管档**，红表笔接 `GND`，黑表笔点下方电源轨；若长鸣不止，**绝对不要通电**！",
+        "",
+        "| 电源轨网络 | 工程参考电压范围 | 断电自检与测点前置条件 | 实测记录 |",
+        "| :--- | :--- | :--- | :---: |",
+    ]
+    for rail in (power_rails or ["VCC"]):
+        v_rng, pre = _guess_expected_rail_voltage(rail)
+        lines.append(f"| `{rail}` | {v_rng} | {pre} | `[   ] V` |")
+    lines.append("")
+
+    div_entries = [p for p in pin_entries if p.divider_info]
+    if div_entries:
+        lines.extend(["## 二、实板分压与关键模拟量校准基准（基于网表确定计算）", ""])
+        for p in div_entries:
+            d = p.divider_info or {}
+            lines.append(
+                f"- **`{p.macro_name}` (`{p.net}`)**: 由 `{d.get('source_rail')}` 经 `{d.get('r_top')}`（上臂）与 `{d.get('r_bot')}`（下臂到 GND）分压，理论倍率 **`{float(d.get('scale', 1.0)):.4f}x`**；若固件测得电压明显偏离，先查这两颗电阻是否焊错阻值或虚焊。"
+            )
+        lines.append("")
+
+    lines.extend(
+        [
+            "## 三、五大常见故障排查决策树（小白按顺序照做即可）",
+            "",
+            "1. **故障现象 A：刚插上 USB / 电池就发烫、冒烟或电源灯不亮**",
+            "   - **立刻断电**！检查 `Type-C` 引脚、`SOT-23-5` LDO、贴片电容有没有焊锡连桥；重点查电解/钽电容、二极管、电池座是否**正反极接反**。",
+            "2. **故障现象 B：5V 输入正常，但 `3V3` / `ESP_3V3` 电源轨测不到电压**",
+            "   - 确认电源总拨动开关（如有 `SW*`）是否拨到 ON；检查 LDO 的 `EN` 使能脚电压是否被拉高；复查 LDO 各焊盘是否存在假焊悬空。",
+            "3. **故障现象 C：电压都正常，但插电脑不认串口 / 烧录报错**",
+            "   - 确认使用的是**带数据线的 Type-C 线**（很多充电线只有供电没有 D+/D-）；按住 BOOT 键再短按 RST/上电重试进下载模式。",
+            "4. **故障现象 D：能烧录但外设（屏幕/按键/语音）没反应**",
+            "   - 运行 S7 生成的 `bringup_selftest` 观察串口回显；对照 `board_pins.h` 用万用表确认模块排针的供电电压与虚焊情况。",
+            "5. **故障现象 E：板子功能正常，但装进 3D 外壳合不拢**",
+            "   - 核对插件引脚背面剪脚是否过长顶到底壳，或检查下单时的 PCB 板厚是否与 `enclosure.scad` 中的 `pcb_t = 1.60` 一致。",
+            "",
+            "## 四、整机总装最终验收清单（S8 完工签核）",
+            "",
+            "- [ ] 电源空载与满载连续工作 5 分钟无异常发热器件",
+            "- [ ] 串口自检 `bringup_selftest` 所有已接入按键/ADC/外设均输出预期数值",
+            "- [ ] 清洗残留助焊剂后装入 3D 外壳，按键按压清脆回弹、充电口/拾音孔对齐不卡壳",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
 def generate_handoff(
     project_dir: str | Path,
     out_dir: str | Path,
@@ -318,6 +551,8 @@ def generate_handoff(
     mcu_designator: str | None = None,
     template: str = "esp-idf",
     macro_prefix: str = "BOARD",
+    include_bringup_kit: bool = True,
+    journey_path: str | Path | None = None,
 ) -> HandoffResult:
     from .eprj3_parser import parse_eprj3_project
 
@@ -329,6 +564,7 @@ def generate_handoff(
     if out_path == proj_path or out_path.is_relative_to(proj_path) or proj_path.is_relative_to(out_path):
         raise ValueError(f"安全限制：handoff 输出目录 ({out_path}) 不得与原工程目录 ({proj_path}) 重叠或包含")
 
+    jp = find_writable_journey(Path(journey_path) if journey_path else out_path.parent / "project_journey.json", proj_path)
     if snap is None:
         snap = parse_eprj3_project(proj_path)
 
@@ -402,7 +638,7 @@ def generate_handoff(
     h_lines: list[str] = [
         "/*",
         f" * Auto-generated by LCEDA-GatePilot v{__version__} (template: {template})",
-        f" * Source Project : {snap.project_name}",
+        f" * Source Project : {snap.project_name.replace('*/', '* /')}",
         f" * Source Tree SHA: {snap.project_tree_sha256}",
         f" * PCB Max Ticket : {snap.max_ticket_pcb}",
         f" * Target MCU     : {mcu.designator} ({mcu_part})",
@@ -543,13 +779,31 @@ def generate_handoff(
         md_lines.extend(["## 暂不焊接清单（DNP / 留空占位）", ""])
         md_lines.extend(_comp_table(dnp_list))
 
-    out_path.mkdir(parents=True, exist_ok=True)
     header_file = out_path / "board_pins.h"
     checklist_file = out_path / "soldering_checklist.md"
     manifest_file = out_path / "handoff_manifest.json"
+    kit_files = ()
+    if include_bringup_kit:
+        st_name, st_code = _render_bringup_selftest(snap, mcu, template, pin_entries)
+        kit_files = (out_path / st_name, out_path / "troubleshooting_guide.md")
+    ensure_writable_artifacts(header_file, checklist_file, manifest_file, *kit_files)
+    out_path.mkdir(parents=True, exist_ok=True)
 
     header_file.write_text("\n".join(h_lines), encoding="utf-8")
     checklist_file.write_text("\n".join(md_lines), encoding="utf-8")
+
+    selftest_path_str = ""
+    troubleshooting_path_str = ""
+    if kit_files:
+        st_file, ts_file = kit_files
+        st_file.write_text(st_code, encoding="utf-8")
+        selftest_path_str = st_file.as_posix()
+
+        ts_file.write_text(
+            _render_troubleshooting_guide(snap, mcu, mcu_part, power_rails, pin_entries, dnp_list),
+            encoding="utf-8",
+        )
+        troubleshooting_path_str = ts_file.as_posix()
 
     res = HandoffResult(
         project_name=snap.project_name,
@@ -570,6 +824,25 @@ def generate_handoff(
         sch_pcb_diff_warnings=sch_pcb_warnings,
         power_rails=power_rails,
         pin_mappings=pin_entries,
+        selftest_path=selftest_path_str,
+        troubleshooting_path=troubleshooting_path_str,
     )
     manifest_file.write_text(json.dumps(res.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
+
+    if jp is not None:
+        firmware_artifacts = [header_file.as_posix()]
+        assembly_artifacts = [checklist_file.as_posix()]
+        if selftest_path_str:
+            firmware_artifacts.append(selftest_path_str)
+        if troubleshooting_path_str:
+            assembly_artifacts.append(troubleshooting_path_str)
+        update_journey_stage(
+            jp, "S7", "completed", artifacts=firmware_artifacts,
+            summary="已生成零漂移头文件与自检骨架" if include_bringup_kit else "已生成零漂移头文件",
+        )
+        update_journey_stage(
+            jp, "S8", "completed", artifacts=assembly_artifacts,
+            summary="已生成 100% 器件分步焊接表与排查指南" if include_bringup_kit else "已生成 100% 器件分步焊接表",
+        )
+
     return res

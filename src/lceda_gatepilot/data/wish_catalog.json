@@ -1,0 +1,193 @@
+{
+  "schema_version": "1.0",
+  "description": "面向非专业硬件创客与新手的 LCEDA-GatePilot S0-S2 器件优选库与方案对比模板",
+  "architecture_templates": [
+    {
+      "id": "economy",
+      "title": "方案 A：极简手焊省钱版",
+      "tagline": "模块拼装 + 少颗 0805 贴片，新手手焊成功率最高",
+      "target_audience": "首次自己画板焊接、想用普通电烙铁一把成功、预算优先",
+      "recommended_skill": "beginner",
+      "scaffold_template": "usb_ldo",
+      "board_layers": 2,
+      "estimated_bom_cny": [25, 55],
+      "hand_solder_difficulty": "低（90%+ 直插/排针/模块底座，无需热风枪）",
+      "power_architecture": "Type-C 5V 输入 -> ME6211C30/33 3.0V/3.3V 低压差 LDO -> 系统供电（可选排针接外部锂电池或开发板）",
+      "pros": [
+        "器件少、关键模块全走排针插拔，焊坏单个模块可直接拔换",
+        "2 层板即可满足要求，嘉立创常规尺寸打样成本最低",
+        "电源轨极简，万用表 3 步就能定位 95% 的常见焊接故障"
+      ],
+      "cons": [
+        "高度略高（模块叠插），不适合超薄卡片外壳",
+        "外设扩展口预留较少，适合功能明确的单用途小作品"
+      ],
+      "default_parts": ["MCU_MOD_ESP32_C3_OR_ZERO", "PWR_LDO_ME6211", "CONN_USB_TYPEC", "SW_POWER_SLIDE", "PASSIVE_0805_PACK"]
+    },
+    {
+      "id": "balanced",
+      "title": "方案 B：均衡全能创客版（推荐）",
+      "tagline": "核心开发板模块化防翻车 + 板载电源开关/按键/交互接口 + 预留 3D 外壳安装孔",
+      "target_audience": "希望既有完整功能（无线+交互+电池/外设），又能可控完成焊接与装壳的大多数项目",
+      "recommended_skill": "intermediate",
+      "scaffold_template": "esp32_carrier",
+      "board_layers": 4,
+      "estimated_bom_cny": [45, 95],
+      "hand_solder_difficulty": "中等（主控/功放/麦采用排针模块底座，仅阻容/开关/SOT-23 需贴片或交嘉立创 SMT）",
+      "power_architecture": "外部充放管理/Type-C 供电 -> 电源拨动总开关 -> LDO 稳压 3.0V/3.3V + 电池分压采样 (200k/100k -> 3.0x)",
+      "pros": [
+        "完整具备无线主控、电源管理、侧按按键、语音/显示扩展口与地线完整回流",
+        "自带与 3D 外壳强对齐的板框与定位孔，一次打样即可成套落地",
+        "可与 GatePilot G1-G5 投板门禁 + 零漂移自检固件无缝联动"
+      ],
+      "cons": [
+        "相比 2 层极简板器件增多，建议小阻容（0603）直接走嘉立创基础库 SMT 贴片",
+        "4 层板适合高速与音频底噪控制，打样工期与成本略高于极简 2 层板"
+      ],
+      "default_parts": ["MCU_MOD_ESP32_S31_ZERO", "PWR_LDO_ME6211", "CONN_BAT_2P", "SW_POWER_SLIDE", "SW_SIDE_TACT", "LEVEL_SHIFT_245", "PASSIVE_0603_PACK"]
+    },
+    {
+      "id": "compact",
+      "title": "方案 C：精致紧凑 / SMT 省心版",
+      "tagline": "高集成贴片优先，小巧尺寸贴合工业级精致桌面外壳",
+      "target_audience": "会使用嘉立创经济型 SMT 一站式贴片、对成品外观体积要求紧凑的用户",
+      "recommended_skill": "smt",
+      "scaffold_template": "esp32_carrier",
+      "board_layers": 4,
+      "estimated_bom_cny": [75, 140],
+      "hand_solder_difficulty": "高（不建议纯电烙铁硬焊，强烈建议小器件交由嘉立创 SMT 贴好后手焊大接插件）",
+      "power_architecture": "板载 Type-C + 锂电充放隔离 + 高效率 LDO/DC-DC 分域供电 + 低功耗电源采样",
+      "pros": [
+        "整机厚度与面积显著缩小，方便做出类似商业数码产品的小巧外壳",
+        "借助嘉立创基础库 SMT 可消除绝大部分人工贴片焊锡连桥失误"
+      ],
+      "cons": [
+        "涉及扩展库贴片换料费与 SMT 开机/工程费，总成本偏高",
+        "贴片元件密集，返修飞线需要热风枪与镊子经验"
+      ],
+      "default_parts": ["MCU_MOD_ESP32_S31_ZERO", "PWR_LDO_ME6211", "CONN_USB_TYPEC", "CONN_BAT_2P", "SW_SIDE_TACT", "LEVEL_SHIFT_245", "PASSIVE_0603_PACK"]
+    }
+  ],
+  "parts": {
+    "MCU_MOD_ESP32_S31_ZERO": {
+      "category": "主控模块",
+      "name": "ESP32-S31-Zero 核心板底座 (CON2.0MM 18P)",
+      "supplier_part": "C9900078766",
+      "footprint": "CONN-TH_18P-P2.00_C9900078766",
+      "solder_mode": "EASY_HAND",
+      "unit_price_cny": 22.0,
+      "verified_in_repo": true,
+      "beginner_note": "采用母座插拔设计，先把底板电源调通再插主控，几乎不会烧坏贵重芯片。"
+    },
+    "MCU_MOD_ESP32_C3_OR_ZERO": {
+      "category": "主控模块",
+      "name": "ESP32 最小系统插针位 / 电源演示负载接口",
+      "supplier_part": "C36717",
+      "footprint": "HDR-TH_2P-P2.54-V-M",
+      "solder_mode": "EASY_HAND",
+      "unit_price_cny": 12.0,
+      "verified_in_repo": true,
+      "beginner_note": "标准 2.54mm 排针间距，普通烙铁即可轻松焊接，支持外接主流微控制器核心板。"
+    },
+    "PWR_LDO_ME6211": {
+      "category": "电源稳压",
+      "name": "ME6211C30M5G-N / 3.0V-3.3V 低压差 LDO (SOT-23-5)",
+      "supplier_part": "C403651",
+      "footprint": "SOT-23-5_L2.9-W1.6-P0.95-LS2.8-BL",
+      "solder_mode": "MODERATE_HAND",
+      "unit_price_cny": 0.45,
+      "verified_in_repo": true,
+      "beginner_note": "功耗小、静态电流低，比传统 AMS1117 更适合电池设备；注意 5 脚方向不要反。"
+    },
+    "CONN_USB_TYPEC": {
+      "category": "供电/下载接口",
+      "name": "TYPE-C-16P 贴片供电与串口下载插座",
+      "supplier_part": "C165948",
+      "footprint": "USB-C-SMD_TYPE-C-31-M-12",
+      "solder_mode": "RECOMMEND_SMT",
+      "unit_price_cny": 0.65,
+      "verified_in_repo": false,
+      "beginner_note": "引脚较密，若无热风枪建议选择嘉立创 SMT 贴装，或直接复用插接式 Type-C 小模块。"
+    },
+    "CONN_BAT_2P": {
+      "category": "电池接口",
+      "name": "2.54mm 1*2P 锂电池供电插座",
+      "supplier_part": "C36717",
+      "footprint": "HDR-TH_2P-P2.54-V-M",
+      "solder_mode": "EASY_HAND",
+      "unit_price_cny": 0.30,
+      "verified_in_repo": true,
+      "beginner_note": "插电池前务必先用万用表确认红黑线正负极，防止反接烧毁 LDO！"
+    },
+    "SW_POWER_SLIDE": {
+      "category": "电源开关",
+      "name": "SS-12D00-G3 直插拨动电源开关",
+      "supplier_part": "C22355741",
+      "footprint": "SW-TH_3P-L8.8-W3.9-P2.50_SS12D00G3",
+      "solder_mode": "EASY_HAND",
+      "unit_price_cny": 0.55,
+      "verified_in_repo": true,
+      "beginner_note": "大尺寸直插拨动开关，手感明确且方便在外壳顶面或侧面手动拨断总电源。"
+    },
+    "SW_SIDE_TACT": {
+      "category": "交互按键",
+      "name": "轻触开关 3*6*3.5 卧式侧按",
+      "supplier_part": "C9900006581",
+      "footprint": "SW-SMD_MSK-03B",
+      "solder_mode": "MODERATE_HAND",
+      "unit_price_cny": 0.35,
+      "verified_in_repo": true,
+      "beginner_note": "紧贴板边放置，可与自动生成的 3D 外壳侧壁按键孔位精准对齐。"
+    },
+    "LEVEL_SHIFT_245": {
+      "category": "电平缓冲/外设接口",
+      "name": "SN74LVC245ADWR 八路双向电平转换器",
+      "supplier_part": "C571201",
+      "footprint": "SOIC-20_L12.8-W7.5-P1.27-LS10.3-BL",
+      "solder_mode": "MODERATE_HAND",
+      "unit_price_cny": 1.20,
+      "verified_in_repo": true,
+      "beginner_note": "1.27mm 宽脚距 SOIC 封装，加适量助焊剂拖焊即可轻松焊好。"
+    },
+    "AUDIO_MIC_AMP_PACK": {
+      "category": "音频交互模块",
+      "name": "I2S 数字麦克风 (2*3P) + 功放插座 (1*7P) 套件",
+      "supplier_part": "C9900012194",
+      "footprint": "CONN-TH_7P-P2.54_C9900012194",
+      "solder_mode": "EASY_HAND",
+      "unit_price_cny": 14.0,
+      "verified_in_repo": true,
+      "beginner_note": "标准排针模组对接，注意保持 3D 外壳拾音孔位置通畅不被遮挡。"
+    },
+    "DISPLAY_LCD_HDR": {
+      "category": "显示屏幕接口",
+      "name": "LCD 显示屏扩展连接排针/端子位",
+      "supplier_part": "C9900022282",
+      "footprint": "CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P",
+      "solder_mode": "EASY_HAND",
+      "unit_price_cny": 2.50,
+      "verified_in_repo": true,
+      "beginner_note": "采购屏幕前请核对排针与实际屏幕 FPC/插针物理封装是否一致，避免接口对不上。"
+    },
+    "PASSIVE_0805_PACK": {
+      "category": "基础阻容套件",
+      "name": "0805 常用退耦电容与上下拉电阻套件（建议多买 50% 防弹飞）",
+      "supplier_part": "C17576",
+      "footprint": "R0805",
+      "solder_mode": "EASY_HAND",
+      "unit_price_cny": 2.0,
+      "verified_in_repo": false,
+      "beginner_note": "0805 体积约 2.0x1.25mm，新手用普通尖头镊子也能轻松夹持焊接。"
+    },
+    "PASSIVE_0603_PACK": {
+      "category": "基础阻容套件",
+      "name": "0603 常用退耦电容/分压采样电阻套件（建议多买 50% 或走 SMT 基础库）",
+      "supplier_part": "C17576",
+      "footprint": "R0603",
+      "solder_mode": "MODERATE_HAND",
+      "unit_price_cny": 2.0,
+      "verified_in_repo": true,
+      "beginner_note": "体积小、容易被镊子弹飞，手焊建议备足余量，或直接交嘉立创基础库 SMT。"
+    }
+  }
+}

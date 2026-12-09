@@ -90,3 +90,84 @@
 - **可编译头文件与分步焊接表**：
   - 自动清洗非法 C 标识符并去重，头文件顶部写入源工程哈希与最新 `ticket` 防漂移；支持 `esp-idf`、`stm32-hal`、`arduino` 三套模板（含 `-fsyntax-only` 桩编译验证测试）。
   - 焊接指南按贴装物理面与上电链分 5 阶段排序，全部阻值、电压阈值区分“由网表/分压确定的计算值”与“工程参考预期区间（带测点与前置条件）”。
+
+---
+
+## 7. 许愿式全链路扩展架构（S0–S8 / M6）
+
+M6 在第 1–6 节的门禁内核（S4）前后各扩展一段：S0–S3 把一句话需求变成可打开的 `.eprj3` 起步工程，S5–S8 把定版工程变成采购包、外壳、固件与装配指南。所有新模块沿用相同的工程护栏：输出目录不得与源工程/模板重叠，非空目录须带 `.gatepilot_out` 标记（`GATEPILOT_MARKER`）或显式 `--force-overwrite`。
+
+```text
+wish.py ──(design_spec.json)──▶ scaffold.py ──(.eprj3)──▶ [用户 EDA 完善] ──▶ S4 内核 (第 1–5 节)
+   │                                                                           │
+   └── project_journey.json ◀── update_journey_stage() ── bom_pack.py / enclosure.py / handoff.py
+```
+
+### 7.1 `wish.py` + `wish_catalog.json`：需求规格与 S0–S8 状态机契约
+
+- **器件与方案库**：`src/lceda_gatepilot/data/wish_catalog.json` 经 `importlib.resources` 读取（失败时回退到源码相对路径），包含：
+  - `architecture_templates`：`economy` / `balanced` / `compact` 三套方案，字段 `title`、`tagline`、`target_audience`、`scaffold_template`（`usb_ldo` 或 `esp32_carrier`）、`board_layers`、`estimated_bom_cny`、`hand_solder_difficulty`、`power_architecture`、`pros`、`cons`、`default_parts`；
+  - `parts`：以 `part_key` 索引的精选器件（`category`、`name`、`supplier_part`、`footprint`、`solder_mode`、`unit_price_cny`、`verified_in_repo`、`beginner_note`）。
+- **参数合并优先级**：`_infer_spec_from_prompt()` 关键词/正则推断（供电、无线、交互、焊接能力、`WxH` 尺寸、`M2/M3` 孔、预算） < `--spec-json` 文件 < CLI 显式参数；合并结果按 `ALLOWED_POWER_MODES` / `ALLOWED_WIRELESS_MODES` / `ALLOWED_SKILL_LEVELS` / `ALLOWED_HOLE_TYPES` / `ALLOWED_OPTIONS` 白名单校验。
+- **推荐方案启发式**：`skill_level == smt` 或（尺寸 ≤ `45 x 65 mm` 且预算 ≥ `75`）→ `compact`；无无线、无屏幕/语音且预算 ≤ `60` → `economy`；其余 → `balanced`。未指定 `--select` 时以推荐方案预填 `selected_option`。
+- **器件预选**：取选定方案 `default_parts`，再按交互/供电追加 `AUDIO_MIC_AMP_PACK`（`voice`）、`DISPLAY_LCD_HDR`（`screen`）、`CONN_BAT_2P`（`battery` / `dual`）；`solder_mode` 映射为 `EASY_HAND` / `MODERATE_HAND` / `RECOMMEND_SMT` 三档白话建议。
+- **待澄清问题**：供电、无线、交互、焊接能力、尺寸 5 个维度中，既未从原话推断、也未显式给出的项写入 `pending_questions`，并渲染到 `architecture_options.md`。
+- **状态机契约**（`schema_version = "1.0"`）：
+  - `STAGES_DEFINITION` 固定 9 个阶段 `S0`–`S8`；`JourneyStage` 字段为 `stage_id`、`title`、`description`、`status`（`pending` | `awaiting_confirmation` | `completed` | `skipped`）、`updated_at`、`artifacts`、`summary`；
+  - `run_wish()` 创建 `project_journey.json`，S0–S2 置 `completed`，S3–S8 置 `pending`；
+  - `update_journey_stage(journey_path, stage_id, status, artifacts, summary)` 只更新指定阶段，`artifacts` 去重追加，文件不存在时返回 `None` 且不报错，使下游命令在非许愿工作区中也能独立运行。
+- **下游自动回写约定**：
+
+| 模块 | 阶段 | journey 定位方式 |
+| :--- | :---: | :--- |
+| `scaffold.py` | S3 | `--spec` 所在目录 |
+| `bom_pack.py` | S5 | `--out-dir` 的父目录（函数级可传 `journey_path`） |
+| `enclosure.py` | S6 | `--out-dir` 的父目录（函数级可传 `journey_path`） |
+| `handoff.py` | S7 + S8 | `--out-dir` 的父目录（函数级可传 `journey_path`） |
+
+S4 由人工布线与门禁结论决定，不做自动回写；命令写入的 `completed` 仅代表产物已生成，人机闸门由上层 Agent 技能（`skills/lceda-wish-to-hardware/SKILL.md`）把关。
+
+### 7.2 `scaffold.py`：参数化 `.eprj3` 起步工程
+
+- **基座模板**：`TEMPLATE_CASE_MAP = {"usb_ldo": "case01_typec_ldo_power", "esp32_carrier": "case03_s31_voice_carrier_4layer"}`，依次在仓库 `cases/`、包内 `data/templates/`、当前目录 `cases/` 中查找；输出目录与模板目录互相包含时直接拒绝。
+- **暂存区生成**：在 `tempfile.TemporaryDirectory` 中复制 `.eprj3` 元数据（改写 `name` / `content` / `updated_at`）及 `sch/`、`pcb/`、`panel/`。
+- **安全尺寸**：以模板现有焊盘、走线端点、过孔坐标的最大值 `+ 1 mm` 作为最小安全板框；用户目标尺寸更小时自动外扩并写入 `warnings`，避免板框切到铜。
+- **板框 `POLY` 参数化重写**：在最后一个未删除的 `PCB` 逻辑作用域中定位 `POLY(layerId == 11)`，用 `_build_rounded_rect_poly_path_mil()` 生成圆角矩形（默认 `r = 2 mm`，上限为宽/高的 25%，每角 8 段），按 `MM_TO_MIL = 1 / 0.0254` 转换为 **`mil`**，路径格式为 V3 闭合折线 `[x0, y0, "L", x1, y1, …, x0, y0]`；以**同一记录 ID、全文件最大 `ticket + 1`** 经 `_build_v3_line()` 生成增量行，交由 `_apply_insertions_per_scope()` 写入该 `DOCHEAD` 作用域末尾（与第 4 节 autofix 共用写回通道）。
+- **防破铜 NPTH `PAD`**：`HOLE_SPECS_MM` 定义 `m2 = 2.2 mm`、`m3 = 3.2 mm` 钻孔；四角距板边 `3.5 mm` 布点，`_point_copper_clearance_mm()` 计算孔边到模板焊盘多边形、走线（含半线宽）、过孔、已有孔及 `POURED` 填充区（落入铜区外环且不在挖空内洞中直接判负）的最小距离，**`< 0.35 mm` 的角位跳过并告警**。写入的 `PAD` 为 `layerId = 12`、`plated = false`、`hole.holeType = "ROUND"`（宽高为 `mil`）、空 `netName`，记录 ID 由 `sha1("<工程名>:npth:<角位>")` 截取 16 位确定性生成。
+- **双重闭环校验**：写回后重新 `parse_eprj3_project()`，出现 `parse_errors` 即中止；随后 `EdaBridge.validate_project()` 调用 **`lceda-pro format validate`**，任一文件失败即抛出异常、**不发布任何产物**（`--skip-cli-validate` 仅供调试）。
+- **原子发布**：全部通过后才写入 `out_dir/project/`、`blueprint/pin_plan.json`（电源树 + 引脚分配，`esp32_carrier` 引用 `mcu_pinmaps.json` 中 `ESP32-S31-Zero` 档案）、`blueprint/schematic_blueprint.md` 与 `scaffold_manifest.json`（含实测尺寸、孔位放置报告、校验结果与工程树 SHA-256）。示例 `examples/wish_demo/stage_s3` 为 `54 x 82 mm`、4 角 M2 孔全部放置、`validation_errors = 0`。
+
+### 7.3 `bom_pack.py`：立创采购包与打样参数卡
+
+- **BOM 聚合**：剔除 `dnp` / `exclude_from_bom` 器件后，按 `(supplier_part, manufacturer_part 或 device_name, value, footprint)` 聚合；料号为空或 `TBD` / `NONE` / `N/A` 时标记 `MISSING` 并计入 `missing_lcsc_count`。
+- **焊接难度分级** `classify_solder_difficulty()`（按封装/位号关键字，自上而下首个命中生效）：
+  - `RECOMMEND_SMT`：`0201`、`0402`、`QFN`、`DFN`、`BGA`、`WLCSP`、`LQFP`、`TSSOP`、`FPC`、`TYPE-C`、`USB-C`、`MSK-`；
+  - `MODERATE_HAND`：`0603`、`SOT-23`、`SOD-123`、`SOD-323`、`SOIC`、`SOP-`；
+  - `EASY_HAND`：`HDR-TH`、`CONN-TH`、`SW-TH`、`0805`、`1206`、`DIP`、`TO-220` 或位号以 `J` / `H` 开头；其余默认 `MODERATE_HAND`。
+- **防弹飞备件算法** `_compute_spare_qty()`（`base_qty = 单板用量 × --boards`）：
+  - `beginner`：阻容感（`R` / `C` / `L`）或 `0402`–`1206` 小封装 → `max(5, ⌈0.5 × base_qty⌉)`；`SOT-` / `SOD-` / `LED` / `MSK-` 或 `D` / `Q` / `SW` 位号 → `max(2, ⌈0.3 × base_qty⌉)`；其余 `0`；
+  - `standard`：仅 `MODERATE_HAND` 的阻容行 `+1`。
+- **非电子件识别**：按位号/描述关键字识别电池、显示模组、音频模组、主控核心板，并依据 `NPTH_PAD` 平均孔径（`≥ 2.8 mm` → M3，否则 M2）推荐外壳紧固螺丝，数量 `max(4, 孔数 × 套数 × 2)`。
+- **层数/尺寸提取** `_analyze_pcb_order()`：尺寸取 `board_bbox_mm` 宽高并判断是否 `≤ 100 x 100 mm`；层数统计 `LAYER` 表中 `use == true` 且 ID 为 `1`、`2` 或 `15–46` 的铜层，`≥ 3` 判为 4 层，否则 2 层；同时扫描最小线宽、最小过孔内径/外径（内径 `< 0.30 mm` 时提示加价风险），并按层数给出表面处理与过孔盖油建议。
+- **产物**：`lcsc_bom.csv`（UTF-8-SIG，便于 Excel 打开与立创 BOM 上传）、`shopping_list.md`、`pcb_order_card.md`、`bom_pack_manifest.json`。
+
+### 7.4 `enclosure.py`：真实板框驱动的 OpenSCAD 外壳
+
+- **板框多边形平移归一化** `_normalize_outline()`：读取 `ProjectSnapshot.board_outline_mm`（不足 3 点时退化为 `board_bbox_mm` 矩形），整体平移 `(-min_x, -min_y)` 使包围盒左下角落在原点，保留 3 位小数，剔除间距 `≤ 1e-3 mm` 的相邻重复点及首尾重复闭合点，少于 3 个顶点则拒绝生成；所有孔位与器件坐标使用同一平移量。
+- **孔分类** `_classify_holes()`：遍历 `snap.holes`，若 `5.0 mm` 内存在非 DNP 的麦克风器件（位号/器件名含 `MIC` 或 `麦克风`）则判为 **`ACOUSTIC_PORT`**，在上盖生成直径 `+0.4 mm` 的拾音孔；否则判为 **`MOUNTING_HOLE`**，在底壳生成同心螺丝柱（外径 `max(孔径 + 3.0, 5.4) mm`，高度 = 底部净空）并扣除导孔（`max(1.6, 孔径 − 0.5) mm`）。
+- **边缘开窗几何** `_detect_edge_and_top_features()`：对 USB/Type-C、侧按轻触开关（`SW` / `K` / `KEY` 且封装含 `MSK-` / `SIDE` / `TACT` / `SMD` 等）与其他 `J` 接插件，计算到 `LEFT` / `RIGHT` / `BOTTOM_EDGE` / `TOP_EDGE` 四边的距离，最近边 `≤ 4.5 mm` 才开窗；开窗尺寸分别为 `10.5 x 4.8`、`7.6 x 4.4`、`10.0 x 6.8 mm`，底面器件 Z 向下移 `4.0 mm`，切割深度 = `wall + clearance + 4 mm`。拨动开关（`SS-12D` / `拨动` / `SLIDE`）额外生成 `9.8 x 5.0 mm` 顶盖 `SWITCH_SLOT`。
+- **壳体构造**：外轮廓 `offset(r = clearance + wall)`、内腔 `offset(r = clearance)` 均作用于真实板框多边形，并含 PCB 内撑台阶、上下盖止口与 `part` 切换（`both` / `print_layout` / `bottom` / `top` / `pcb_preview`）及三个开孔开关参数；外尺寸 = PCB 尺寸 `+ 2 × (clearance + wall)`，总高 = `1.8 + bottom + pcb_t + top + 1.8 mm`（示例 `case03`：`48 x 75 mm` 板 → `52.50 x 79.50 x 20.20 mm`）。
+
+### 7.5 `handoff.py` 扩展：上电自检固件与万用表排错决策树
+
+- **开关**：`generate_handoff(include_bringup_kit=True)`，CLI `--no-bringup-kit` 置为 `False` 时只输出 `board_pins.h`、`soldering_checklist.md` 与 manifest。
+- **自检固件** `_render_bringup_selftest()`：复用 `board_pins.h` 宏（`#include "board_pins.h"`，文件头写入工程 SHA-256 与 MCU 位号），把引脚条目分为 ADC（存在分压信息或网络/默认功能含 `ADC`）、按键（网络含 `KEY` / `BTN` / `SW` 或连接 `SW` / `K` 器件）、LED（`LED` / `RGB` / `WS2812`）与其他（前 8 个以注释列出待联调）：
+  - `esp-idf` → `bringup_selftest.c`：按键配置上拉输入并打印电平，ADC 打印实板分压还原倍率常量，LED 拉高点亮，入口 `gatepilot_bringup_selftest_run()`；
+  - `arduino` → `bringup_selftest.ino`：`setup()` / `loop()` 以 `115200` 串口循环打印按键电平；
+  - `stm32-hal` → `bringup_selftest.c`：打印引脚清单与分压倍率。
+- **排错指南** `_render_troubleshooting_guide()` → `troubleshooting_guide.md`：
+  1. 对 `_is_power_rail()` 识别出的电源轨生成“断电通断/二极管档防短路 + 实测电压记录”表，`_guess_expected_rail_voltage()` 将 `5V` / `VBUS` / `USB` 映射为 `4.75–5.25 V`，`VBAT` / `VSYS` / `BATT` 为 `3.50–4.25 V`，`3V3` / `3V0` 为 `2.95–3.38 V`，其余标注“按原理图设计值实测核对”（均为工程参考区间）；
+  2. 对识别出的分压网络给出网表确定的理论倍率与上下臂位号；
+  3. 五分支故障决策树：A 上电发烫/冒烟 → B 稳压轨无输出 → C 不认串口/烧录失败 → D 外设无响应 → E 外壳合不拢（核对 `enclosure.scad` 中 `pcb_t`）；
+  4. 整机总装验收清单。
+- **状态回写**：生成后将 S7（头文件/自检）与 S8（焊接表/排错指南）一并标记为 `completed`。

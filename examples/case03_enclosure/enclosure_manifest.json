@@ -1,0 +1,79 @@
+{
+  "project_name": "Muse S31 Asuka ZeroCarrier",
+  "project_tree_sha256": "2965ec6a1240a9194f4016d820ae4f70820d4e420fbccebf747976d6b78de325",
+  "out_dir": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_enclosure",
+  "scad_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_enclosure/enclosure.scad",
+  "manifest_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_enclosure/enclosure_manifest.json",
+  "guide_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_enclosure/enclosure_guide.md",
+  "pcb_width_mm": 48.0,
+  "pcb_height_mm": 75.0,
+  "outer_width_mm": 52.5,
+  "outer_height_mm": 79.5,
+  "outer_total_height_mm": 20.2,
+  "outline_vertex_count": 36,
+  "holes": [
+    {
+      "kind": "ACOUSTIC_PORT",
+      "x_mm": 8.499,
+      "y_mm": 41.999,
+      "diameter_mm": 3.0,
+      "related_component": "U_MIC",
+      "note": "邻近音频/麦克风器件 `U_MIC`，自动归类为顶盖声学拾音/散热孔"
+    }
+  ],
+  "side_cutouts": [
+    {
+      "designator": "SW2",
+      "edge": "LEFT",
+      "side": "TOP",
+      "center_x_mm": 2.05,
+      "center_y_mm": 21.0,
+      "opening_width_mm": 7.6,
+      "opening_height_mm": 4.4,
+      "z_offset_from_pcb_top_mm": 0.0,
+      "reason": "侧按轻触按键操作窗口"
+    },
+    {
+      "designator": "SW3",
+      "edge": "RIGHT",
+      "side": "TOP",
+      "center_x_mm": 45.95,
+      "center_y_mm": 22.0,
+      "opening_width_mm": 7.6,
+      "opening_height_mm": 4.4,
+      "z_offset_from_pcb_top_mm": 0.0,
+      "reason": "侧按轻触按键操作窗口"
+    },
+    {
+      "designator": "SW4",
+      "edge": "RIGHT",
+      "side": "TOP",
+      "center_x_mm": 45.95,
+      "center_y_mm": 9.0,
+      "opening_width_mm": 7.6,
+      "opening_height_mm": 4.4,
+      "z_offset_from_pcb_top_mm": 0.0,
+      "reason": "侧按轻触按键操作窗口"
+    }
+  ],
+  "top_cutouts": [
+    {
+      "designator": "U_MIC_PORT_1",
+      "kind": "ACOUSTIC_PORT",
+      "center_x_mm": 8.499,
+      "center_y_mm": 41.999,
+      "width_mm": 3.0,
+      "height_mm": 3.0,
+      "note": "顶盖对齐 PCB 拾音开孔"
+    },
+    {
+      "designator": "SW1",
+      "kind": "SWITCH_SLOT",
+      "center_x_mm": 21.5,
+      "center_y_mm": 45.5,
+      "width_mm": 9.8,
+      "height_mm": 5.0,
+      "note": "拨动总开关 `SW1` 顶面拨柄窗（可在 .scad 参数中一键关闭）"
+    }
+  ]
+}

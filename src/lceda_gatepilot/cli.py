@@ -9,12 +9,16 @@ from pathlib import Path
 
 from . import __version__
 from .autofix import run_autofix
+from .bom_pack import ALLOWED_SPARE_MODES, generate_bom_pack
 from .dfm_engine import RuleProfile, run_dfm_checks
 from .eda_bridge import EdaBridge, EdaBridgeError
+from .enclosure import generate_enclosure
 from .eprj3_parser import parse_eprj3_project
 from .handoff import ALLOWED_TEMPLATES, generate_handoff
 from .llm_providers import VENDOR_PRESETS, spec_from_preset
 from .reviewer import run_multi_model_review, run_vendor_benchmark
+from .scaffold import HOLE_SPECS_MM, TEMPLATE_CASE_MAP, generate_scaffold
+from .wish import ALLOWED_OPTIONS, ALLOWED_POWER_MODES, ALLOWED_SKILL_LEVELS, ALLOWED_WIRELESS_MODES, run_wish
 
 
 def _print_json(data: object) -> None:
@@ -263,6 +267,84 @@ def cmd_handoff(args: argparse.Namespace) -> int:
         mcu_designator=args.mcu,
         template=args.template,
         macro_prefix=args.prefix,
+        include_bringup_kit=not args.no_bringup_kit,
+    )
+    _print_json(res.to_dict())
+    return 0
+
+
+def _parse_size_arg(raw_size: str | None) -> tuple[float | None, float | None]:
+    if not raw_size:
+        return None, None
+    s = raw_size.lower().replace("×", "x").replace("*", "x").replace("mm", "").strip()
+    parts = [p.strip() for p in s.split("x") if p.strip()]
+    if len(parts) != 2:
+        raise ValueError(f"--size 格式应为 宽x高（如 52x80），实际收到：{raw_size}")
+    return float(parts[0]), float(parts[1])
+
+
+def cmd_wish(args: argparse.Namespace) -> int:
+    w, h = _parse_size_arg(args.size)
+    res = run_wish(
+        prompt=args.prompt,
+        out_dir=args.out_dir,
+        name=args.name,
+        power_mode=args.power,
+        wireless=args.wireless,
+        interactions=args.interaction,
+        skill_level=args.skill,
+        width_mm=w,
+        height_mm=h,
+        holes=args.holes,
+        budget_cny=args.budget,
+        selected_option=args.select,
+        spec_json=args.spec_json,
+        force_overwrite=args.force_overwrite,
+    )
+    _print_json(res.to_dict())
+    return 0
+
+
+def cmd_scaffold(args: argparse.Namespace) -> int:
+    w, h = _parse_size_arg(args.size)
+    res = generate_scaffold(
+        spec_path=args.spec,
+        out_dir=args.out_dir,
+        template=args.template,
+        project_name=args.name,
+        width_mm=w,
+        height_mm=h,
+        holes=args.holes,
+        eda_exe=args.eda_exe,
+        run_cli_validate=not args.skip_cli_validate,
+        force_overwrite=args.force_overwrite,
+    )
+    _print_json(res.to_dict())
+    return 0
+
+
+def cmd_bom_pack(args: argparse.Namespace) -> int:
+    res = generate_bom_pack(
+        project_dir=args.project_dir,
+        out_dir=args.out_dir,
+        boards=int(args.boards),
+        spare_mode=args.spare_mode,
+        force_overwrite=args.force_overwrite,
+    )
+    _print_json(res.to_dict())
+    return 0
+
+
+def cmd_enclosure(args: argparse.Namespace) -> int:
+    res = generate_enclosure(
+        project_dir=args.project_dir,
+        out_dir=args.out_dir,
+        wall_mm=float(args.wall),
+        clearance_mm=float(args.clearance),
+        pcb_thickness_mm=float(args.pcb_thickness),
+        top_cavity_mm=float(args.top_height),
+        bottom_cavity_mm=float(args.bottom_height),
+        force_overwrite=args.force_overwrite,
     )
     _print_json(res.to_dict())
     return 0
@@ -332,13 +414,60 @@ def build_parser() -> argparse.ArgumentParser:
     p_bch.add_argument("--timeout", type=float, default=240.0, help="单次调用超时秒数")
     p_bch.set_defaults(func=cmd_bench)
 
-    p_hnd = sub.add_parser("handoff", help="依据 PCB PAD_NET 真值生成零漂移 C 头文件与 100%% BOM 分步焊接清单")
+    p_hnd = sub.add_parser("handoff", help="依据 PCB PAD_NET 真值生成零漂移 C 头文件、自检骨架与 100%% BOM 分步焊接清单")
     p_hnd.add_argument("project_dir", help=".eprj3 工程目录")
     p_hnd.add_argument("--out-dir", required=True, help="隔离输出目录（不得位于工程目录内部）")
     p_hnd.add_argument("--mcu", default=None, help="指定 MCU 位号，默认按引脚库自动匹配")
     p_hnd.add_argument("--template", default="esp-idf", choices=ALLOWED_TEMPLATES, help="固件引脚头文件模板")
     p_hnd.add_argument("--prefix", default="BOARD", help="C 宏定义统一前缀")
+    p_hnd.add_argument("--no-bringup-kit", action="store_true", help="仅输出 board_pins.h 与焊接表，跳过自检固件与排错指南")
     p_hnd.set_defaults(func=cmd_handoff)
+
+    p_wsh = sub.add_parser("wish", help="S0-S2 许愿式需求澄清、小白白话方案对比与关键器件预选")
+    p_wsh.add_argument("--prompt", default="", help="一句话描述你想做的硬件作品")
+    p_wsh.add_argument("--out-dir", required=True, help="隔离工作区输出目录")
+    p_wsh.add_argument("--name", default=None, help="工程名称")
+    p_wsh.add_argument("--power", default=None, choices=ALLOWED_POWER_MODES, help="供电方式")
+    p_wsh.add_argument("--wireless", default=None, choices=ALLOWED_WIRELESS_MODES, help="无线能力")
+    p_wsh.add_argument("--interaction", default=None, help="逗号分隔交互方式，如 screen,voice,button,led")
+    p_wsh.add_argument("--skill", default=None, choices=ALLOWED_SKILL_LEVELS, help="焊接/SMT 能力")
+    p_wsh.add_argument("--size", default=None, help="目标 PCB 尺寸，例如 52x80")
+    p_wsh.add_argument("--holes", default=None, choices=list(HOLE_SPECS_MM.keys()), help="外壳固定孔规格")
+    p_wsh.add_argument("--budget", type=float, default=None, help="预算上限（元）")
+    p_wsh.add_argument("--select", default=None, choices=ALLOWED_OPTIONS, help="显式拍板方案：economy/balanced/compact")
+    p_wsh.add_argument("--spec-json", default=None, help="已有 design_spec.json 路径（增量更新）")
+    p_wsh.add_argument("--force-overwrite", action="store_true", help="强制覆盖非空输出目录")
+    p_wsh.set_defaults(func=cmd_wish)
+
+    p_scf = sub.add_parser("scaffold", help="S3 生成参数化且通过 format validate 的 .eprj3 起步工程与原理图蓝图")
+    p_scf.add_argument("--spec", default=None, help="S0-S2 生成的 design_spec.json 路径")
+    p_scf.add_argument("--out-dir", required=True, help="隔离输出目录")
+    p_scf.add_argument("--template", default=None, choices=list(TEMPLATE_CASE_MAP.keys()), help="显式指定基座模板")
+    p_scf.add_argument("--name", default=None, help="覆盖工程名称")
+    p_scf.add_argument("--size", default=None, help="覆盖板框尺寸（mm），例如 56x82")
+    p_scf.add_argument("--holes", default=None, choices=list(HOLE_SPECS_MM.keys()), help="覆盖安装孔规格")
+    p_scf.add_argument("--force-overwrite", action="store_true", help="强制覆盖非空输出目录")
+    p_scf.add_argument("--skip-cli-validate", action="store_true", help="显式跳过 lceda-pro format validate 校验")
+    p_scf.set_defaults(func=cmd_scaffold)
+
+    p_bom = sub.add_parser("bom-pack", help="S5 生成带新手防弹飞备件冗余的立创 BOM、配件表与打样参数卡")
+    p_bom.add_argument("project_dir", help=".eprj3 工程目录")
+    p_bom.add_argument("--out-dir", required=True, help="隔离输出目录")
+    p_bom.add_argument("--boards", type=int, default=1, help="计划制作套数")
+    p_bom.add_argument("--spare-mode", default="beginner", choices=ALLOWED_SPARE_MODES, help="备件冗余档位")
+    p_bom.add_argument("--force-overwrite", action="store_true", help="强制覆盖非空输出目录")
+    p_bom.set_defaults(func=cmd_bom_pack)
+
+    p_enc = sub.add_parser("enclosure", help="S6 读取真实 .epcb2 板框、孔位与边缘按键直出参数化 3D .scad 外壳")
+    p_enc.add_argument("project_dir", help=".eprj3 工程目录")
+    p_enc.add_argument("--out-dir", required=True, help="隔离输出目录")
+    p_enc.add_argument("--wall", type=float, default=2.0, help="外壳壁厚 (mm)")
+    p_enc.add_argument("--clearance", type=float, default=0.25, help="单边装配公差 (mm)")
+    p_enc.add_argument("--pcb-thickness", type=float, default=1.6, help="PCB 板厚 (mm)")
+    p_enc.add_argument("--top-height", type=float, default=10.0, help="PCB 顶面净空高度 (mm)")
+    p_enc.add_argument("--bottom-height", type=float, default=5.0, help="PCB 底面净空高度 (mm)")
+    p_enc.add_argument("--force-overwrite", action="store_true", help="强制覆盖非空输出目录")
+    p_enc.set_defaults(func=cmd_enclosure)
 
     return parser
 

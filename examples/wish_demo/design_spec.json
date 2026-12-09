@@ -1,0 +1,18 @@
+{
+  "project_name": "WishVoiceDemo",
+  "prompt": "我想做一个桌面语音提醒小助手，支持锂电池和Type-C双供电、Wi-Fi联网、按键操作、新手可手焊，尺寸54x82mm并带M2安装孔",
+  "power_mode": "dual",
+  "wireless": "wifi",
+  "interactions": [
+    "voice",
+    "button"
+  ],
+  "skill_level": "beginner",
+  "width_mm": 54.0,
+  "height_mm": 82.0,
+  "holes": "m2",
+  "budget_cny": 80.0,
+  "selected_option": "economy",
+  "scaffold_template": "usb_ldo",
+  "pending_questions": []
+}

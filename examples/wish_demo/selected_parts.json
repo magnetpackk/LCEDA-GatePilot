@@ -1,0 +1,97 @@
+{
+  "selected_option": "economy",
+  "estimated_parts_subtotal_cny": 31.95,
+  "parts": [
+    {
+      "part_key": "MCU_MOD_ESP32_C3_OR_ZERO",
+      "category": "主控模块",
+      "name": "ESP32 最小系统插针位 / 电源演示负载接口",
+      "supplier_part": "C36717",
+      "footprint": "HDR-TH_2P-P2.54-V-M",
+      "solder_mode": "EASY_HAND",
+      "solder_advice": "新手可直接使用普通电烙铁轻松手焊",
+      "unit_price_cny": 12.0,
+      "recommended_qty": 1,
+      "verified_in_repo": true,
+      "beginner_note": "标准 2.54mm 排针间距，普通烙铁即可轻松焊接，支持外接主流微控制器核心板。"
+    },
+    {
+      "part_key": "PWR_LDO_ME6211",
+      "category": "电源稳压",
+      "name": "ME6211C30M5G-N / 3.0V-3.3V 低压差 LDO (SOT-23-5)",
+      "supplier_part": "C403651",
+      "footprint": "SOT-23-5_L2.9-W1.6-P0.95-LS2.8-BL",
+      "solder_mode": "MODERATE_HAND",
+      "solder_advice": "普通尖头烙铁+助焊剂可焊；若无经验可交给嘉立创基础库 SMT",
+      "unit_price_cny": 0.45,
+      "recommended_qty": 1,
+      "verified_in_repo": true,
+      "beginner_note": "功耗小、静态电流低，比传统 AMS1117 更适合电池设备；注意 5 脚方向不要反。"
+    },
+    {
+      "part_key": "CONN_USB_TYPEC",
+      "category": "供电/下载接口",
+      "name": "TYPE-C-16P 贴片供电与串口下载插座",
+      "supplier_part": "C165948",
+      "footprint": "USB-C-SMD_TYPE-C-31-M-12",
+      "solder_mode": "RECOMMEND_SMT",
+      "solder_advice": "强烈建议勾选嘉立创 SMT 贴装，或改用排针外接模块",
+      "unit_price_cny": 0.65,
+      "recommended_qty": 1,
+      "verified_in_repo": false,
+      "beginner_note": "引脚较密，若无热风枪建议选择嘉立创 SMT 贴装，或直接复用插接式 Type-C 小模块。"
+    },
+    {
+      "part_key": "SW_POWER_SLIDE",
+      "category": "电源开关",
+      "name": "SS-12D00-G3 直插拨动电源开关",
+      "supplier_part": "C22355741",
+      "footprint": "SW-TH_3P-L8.8-W3.9-P2.50_SS12D00G3",
+      "solder_mode": "EASY_HAND",
+      "solder_advice": "新手可直接使用普通电烙铁轻松手焊",
+      "unit_price_cny": 0.55,
+      "recommended_qty": 1,
+      "verified_in_repo": true,
+      "beginner_note": "大尺寸直插拨动开关，手感明确且方便在外壳顶面或侧面手动拨断总电源。"
+    },
+    {
+      "part_key": "PASSIVE_0805_PACK",
+      "category": "基础阻容套件",
+      "name": "0805 常用退耦电容与上下拉电阻套件（建议多买 50% 防弹飞）",
+      "supplier_part": "C17576",
+      "footprint": "R0805",
+      "solder_mode": "EASY_HAND",
+      "solder_advice": "新手可直接使用普通电烙铁轻松手焊",
+      "unit_price_cny": 2.0,
+      "recommended_qty": 2,
+      "verified_in_repo": false,
+      "beginner_note": "0805 体积约 2.0x1.25mm，新手用普通尖头镊子也能轻松夹持焊接。"
+    },
+    {
+      "part_key": "AUDIO_MIC_AMP_PACK",
+      "category": "音频交互模块",
+      "name": "I2S 数字麦克风 (2*3P) + 功放插座 (1*7P) 套件",
+      "supplier_part": "C9900012194",
+      "footprint": "CONN-TH_7P-P2.54_C9900012194",
+      "solder_mode": "EASY_HAND",
+      "solder_advice": "新手可直接使用普通电烙铁轻松手焊",
+      "unit_price_cny": 14.0,
+      "recommended_qty": 1,
+      "verified_in_repo": true,
+      "beginner_note": "标准排针模组对接，注意保持 3D 外壳拾音孔位置通畅不被遮挡。"
+    },
+    {
+      "part_key": "CONN_BAT_2P",
+      "category": "电池接口",
+      "name": "2.54mm 1*2P 锂电池供电插座",
+      "supplier_part": "C36717",
+      "footprint": "HDR-TH_2P-P2.54-V-M",
+      "solder_mode": "EASY_HAND",
+      "solder_advice": "新手可直接使用普通电烙铁轻松手焊",
+      "unit_price_cny": 0.3,
+      "recommended_qty": 1,
+      "verified_in_repo": true,
+      "beginner_note": "插电池前务必先用万用表确认红黑线正负极，防止反接烧毁 LDO！"
+    }
+  ]
+}

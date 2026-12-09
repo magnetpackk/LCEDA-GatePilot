@@ -1,0 +1,541 @@
+{
+  "project_name": "Muse S31 Asuka ZeroCarrier",
+  "project_tree_sha256": "2965ec6a1240a9194f4016d820ae4f70820d4e420fbccebf747976d6b78de325",
+  "boards": 1,
+  "spare_mode": "beginner",
+  "out_dir": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_bom_pack",
+  "csv_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_bom_pack/lcsc_bom.csv",
+  "shopping_list_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_bom_pack/shopping_list.md",
+  "pcb_order_card_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_bom_pack/pcb_order_card.md",
+  "manifest_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_bom_pack/bom_pack_manifest.json",
+  "total_active_components": 46,
+  "unique_bom_lines": 25,
+  "missing_lcsc_count": 0,
+  "dnp_count": 0,
+  "line_items": [
+    {
+      "item_no": 1,
+      "designators": [
+        "C1",
+        "C2"
+      ],
+      "supplier_part": "C96123",
+      "manufacturer_part": "47uF",
+      "value": "47uF",
+      "footprint": "C1206",
+      "unit_qty": 2,
+      "boards": 1,
+      "base_qty": 2,
+      "spare_qty": 5,
+      "order_qty": 7,
+      "solder_mode": "EASY_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "直插或大封装贴片，普通电烙铁即可轻松手焊"
+    },
+    {
+      "item_no": 2,
+      "designators": [
+        "C3",
+        "C4"
+      ],
+      "supplier_part": "C14860",
+      "manufacturer_part": "10uF",
+      "value": "10uF",
+      "footprint": "C1206",
+      "unit_qty": 2,
+      "boards": 1,
+      "base_qty": 2,
+      "spare_qty": 5,
+      "order_qty": 7,
+      "solder_mode": "EASY_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "直插或大封装贴片，普通电烙铁即可轻松手焊"
+    },
+    {
+      "item_no": 3,
+      "designators": [
+        "C5",
+        "C6",
+        "C7",
+        "C8"
+      ],
+      "supplier_part": "C1711",
+      "manufacturer_part": "100nF",
+      "value": "100nF",
+      "footprint": "C0805",
+      "unit_qty": 4,
+      "boards": 1,
+      "base_qty": 4,
+      "spare_qty": 5,
+      "order_qty": 9,
+      "solder_mode": "EASY_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "直插或大封装贴片，普通电烙铁即可轻松手焊"
+    },
+    {
+      "item_no": 4,
+      "designators": [
+        "C9"
+      ],
+      "supplier_part": "C1711",
+      "manufacturer_part": "CL21B104KBCNNNC",
+      "value": "100nF",
+      "footprint": "C0805",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 5,
+      "order_qty": 6,
+      "solder_mode": "EASY_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "直插或大封装贴片，普通电烙铁即可轻松手焊"
+    },
+    {
+      "item_no": 5,
+      "designators": [
+        "D1"
+      ],
+      "supplier_part": "C456148",
+      "manufacturer_part": "PMEG3050BEP,115",
+      "value": "PMEG3050BEP,115",
+      "footprint": "SOD-128_L3.7-W2.5-LS4.7-RD",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 2,
+      "order_qty": 3,
+      "solder_mode": "MODERATE_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "通用贴片/插件，焊接前请核对 1 脚与极性方向"
+    },
+    {
+      "item_no": 6,
+      "designators": [
+        "J_BAT"
+      ],
+      "supplier_part": "C36717",
+      "manufacturer_part": "LiPo BAT_2P",
+      "value": "={Manufacturer Part}",
+      "footprint": "HDR-TH_2P-P2.54-V-M",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 0,
+      "order_qty": 1,
+      "solder_mode": "EASY_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "直插或大封装贴片，普通电烙铁即可轻松手焊"
+    },
+    {
+      "item_no": 7,
+      "designators": [
+        "J_LCD"
+      ],
+      "supplier_part": "C9900022282",
+      "manufacturer_part": "Liyu FPC-12P (13-k)",
+      "value": "={Manufacturer Part}",
+      "footprint": "CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 0,
+      "order_qty": 1,
+      "solder_mode": "EASY_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "直插或大封装贴片，普通电烙铁即可轻松手焊"
+    },
+    {
+      "item_no": 8,
+      "designators": [
+        "Q1"
+      ],
+      "supplier_part": "C20634975",
+      "manufacturer_part": "AO3401",
+      "value": "={Manufacturer Part}",
+      "footprint": "SOT-23-3_L2.9-W1.6-P1.90-LS2.8-BR",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 2,
+      "order_qty": 3,
+      "solder_mode": "MODERATE_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "中小型贴片封装；老手配助焊剂可焊，小白可备余量或走 SMT 基础库"
+    },
+    {
+      "item_no": 9,
+      "designators": [
+        "Q2"
+      ],
+      "supplier_part": "C20917",
+      "manufacturer_part": "AO3400A",
+      "value": "={Manufacturer Part}",
+      "footprint": "SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 2,
+      "order_qty": 3,
+      "solder_mode": "MODERATE_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "中小型贴片封装；老手配助焊剂可焊，小白可备余量或走 SMT 基础库"
+    },
+    {
+      "item_no": 10,
+      "designators": [
+        "R1",
+        "R10",
+        "R11",
+        "R12",
+        "R13",
+        "R14",
+        "R15",
+        "R16",
+        "R18",
+        "R19",
+        "R20",
+        "R21",
+        "R22",
+        "R4",
+        "R6",
+        "R9"
+      ],
+      "supplier_part": "C149504",
+      "manufacturer_part": "100k",
+      "value": "100kΩ",
+      "footprint": "R0805",
+      "unit_qty": 16,
+      "boards": 1,
+      "base_qty": 16,
+      "spare_qty": 8,
+      "order_qty": 24,
+      "solder_mode": "EASY_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "直插或大封装贴片，普通电烙铁即可轻松手焊"
+    },
+    {
+      "item_no": 11,
+      "designators": [
+        "R17"
+      ],
+      "supplier_part": "C38522",
+      "manufacturer_part": "0805W8F1002T5E",
+      "value": "10kΩ",
+      "footprint": "R0805",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 5,
+      "order_qty": 6,
+      "solder_mode": "EASY_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "直插或大封装贴片，普通电烙铁即可轻松手焊"
+    },
+    {
+      "item_no": 12,
+      "designators": [
+        "R2"
+      ],
+      "supplier_part": "C149504",
+      "manufacturer_part": "0805W8F1003T5E",
+      "value": "100kΩ",
+      "footprint": "R0805",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 5,
+      "order_qty": 6,
+      "solder_mode": "EASY_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "直插或大封装贴片，普通电烙铁即可轻松手焊"
+    },
+    {
+      "item_no": 13,
+      "designators": [
+        "R3"
+      ],
+      "supplier_part": "C38522",
+      "manufacturer_part": "10k",
+      "value": "10kΩ",
+      "footprint": "R0805",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 5,
+      "order_qty": 6,
+      "solder_mode": "EASY_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "直插或大封装贴片，普通电烙铁即可轻松手焊"
+    },
+    {
+      "item_no": 14,
+      "designators": [
+        "R5"
+      ],
+      "supplier_part": "C17539",
+      "manufacturer_part": "200k",
+      "value": "200kΩ",
+      "footprint": "R0805",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 5,
+      "order_qty": 6,
+      "solder_mode": "EASY_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "直插或大封装贴片，普通电烙铁即可轻松手焊"
+    },
+    {
+      "item_no": 15,
+      "designators": [
+        "R7",
+        "R8"
+      ],
+      "supplier_part": "C17576",
+      "manufacturer_part": "24R",
+      "value": "24Ω",
+      "footprint": "R0805",
+      "unit_qty": 2,
+      "boards": 1,
+      "base_qty": 2,
+      "spare_qty": 5,
+      "order_qty": 7,
+      "solder_mode": "EASY_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "直插或大封装贴片，普通电烙铁即可轻松手焊"
+    },
+    {
+      "item_no": 16,
+      "designators": [
+        "SW1"
+      ],
+      "supplier_part": "C22355741",
+      "manufacturer_part": "SS-12D00-G3",
+      "value": "={Manufacturer Part}",
+      "footprint": "SW-TH_3P-L8.8-W3.9-P2.50_SS12D00G3",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 2,
+      "order_qty": 3,
+      "solder_mode": "EASY_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "直插或大封装贴片，普通电烙铁即可轻松手焊"
+    },
+    {
+      "item_no": 17,
+      "designators": [
+        "SW2"
+      ],
+      "supplier_part": "C9900006581",
+      "manufacturer_part": "KEY_TALK",
+      "value": "={Manufacturer Part}",
+      "footprint": "SW-SMD_MSK-03B",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 2,
+      "order_qty": 3,
+      "solder_mode": "RECOMMEND_SMT",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "高密度/细间距或无外露引脚，强烈建议走嘉立创 SMT 贴片"
+    },
+    {
+      "item_no": 18,
+      "designators": [
+        "SW3"
+      ],
+      "supplier_part": "C9900006581",
+      "manufacturer_part": "KEY_PWR",
+      "value": "={Manufacturer Part}",
+      "footprint": "SW-SMD_MSK-03B",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 2,
+      "order_qty": 3,
+      "solder_mode": "RECOMMEND_SMT",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "高密度/细间距或无外露引脚，强烈建议走嘉立创 SMT 贴片"
+    },
+    {
+      "item_no": 19,
+      "designators": [
+        "SW4"
+      ],
+      "supplier_part": "C9900006581",
+      "manufacturer_part": "KEY_AUX",
+      "value": "={Manufacturer Part}",
+      "footprint": "SW-SMD_MSK-03B",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 2,
+      "order_qty": 3,
+      "solder_mode": "RECOMMEND_SMT",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "高密度/细间距或无外露引脚，强烈建议走嘉立创 SMT 贴片"
+    },
+    {
+      "item_no": 20,
+      "designators": [
+        "U1"
+      ],
+      "supplier_part": "C9900078766",
+      "manufacturer_part": "ESP32-S31-Zero",
+      "value": "={Manufacturer Part}",
+      "footprint": "CONN-TH_18P-P2.00_C9900078766",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 0,
+      "order_qty": 1,
+      "solder_mode": "EASY_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "直插或大封装贴片，普通电烙铁即可轻松手焊"
+    },
+    {
+      "item_no": 21,
+      "designators": [
+        "U2"
+      ],
+      "supplier_part": "C403651",
+      "manufacturer_part": "ME6211C30M5G-N",
+      "value": "={Manufacturer Part}",
+      "footprint": "SOT-23-5_L2.9-W1.6-P0.95-LS2.8-BL",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 2,
+      "order_qty": 3,
+      "solder_mode": "MODERATE_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "中小型贴片封装；老手配助焊剂可焊，小白可备余量或走 SMT 基础库"
+    },
+    {
+      "item_no": 22,
+      "designators": [
+        "U3"
+      ],
+      "supplier_part": "C571201",
+      "manufacturer_part": "SN74LVC245ADWR",
+      "value": "={Manufacturer Part}",
+      "footprint": "SOIC-20_L12.8-W7.5-P1.27-LS10.3-BL",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 0,
+      "order_qty": 1,
+      "solder_mode": "MODERATE_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "中小型贴片封装；老手配助焊剂可焊，小白可备余量或走 SMT 基础库"
+    },
+    {
+      "item_no": 23,
+      "designators": [
+        "U_AMP"
+      ],
+      "supplier_part": "C9900012194",
+      "manufacturer_part": "MAX98357A",
+      "value": "={Manufacturer Part}",
+      "footprint": "CONN-TH_7P-P2.54_C9900012194",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 0,
+      "order_qty": 1,
+      "solder_mode": "EASY_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "直插或大封装贴片，普通电烙铁即可轻松手焊"
+    },
+    {
+      "item_no": 24,
+      "designators": [
+        "U_CHG"
+      ],
+      "supplier_part": "C9900216472",
+      "manufacturer_part": "TP4057-500mA",
+      "value": "={Manufacturer Part}",
+      "footprint": "CONN-TH_A2547WV-4P",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 0,
+      "order_qty": 1,
+      "solder_mode": "EASY_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "直插或大封装贴片，普通电烙铁即可轻松手焊"
+    },
+    {
+      "item_no": 25,
+      "designators": [
+        "U_MIC"
+      ],
+      "supplier_part": "C9900022283",
+      "manufacturer_part": "INMP441",
+      "value": "={Manufacturer Part}",
+      "footprint": "CONN-TH_6P-P3.50_KEFA_KF2EDGSRMG-3.5-2X3P",
+      "unit_qty": 1,
+      "boards": 1,
+      "base_qty": 1,
+      "spare_qty": 0,
+      "order_qty": 1,
+      "solder_mode": "EASY_HAND",
+      "library_hint": "可直接在立创商城按 C 编号搜购",
+      "note": "直插或大封装贴片，普通电烙铁即可轻松手焊"
+    }
+  ],
+  "accessories": [
+    {
+      "item": "3.7V 单节聚合物锂电池（带保护板 + PH2.0/2.54 端子）",
+      "spec": "下单前确认端子正负极线序与 PCB 丝印一致",
+      "suggested_qty": 1,
+      "source_hint": "对应位号 `J_BAT`",
+      "reason": "PCB 上检测到电池供电接口，立创商城一般需单独在电商平台购入成品电池包"
+    },
+    {
+      "item": "显示屏幕模组（下单前请再次核对接口针脚数与间距）",
+      "spec": "CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P",
+      "suggested_qty": 1,
+      "source_hint": "对应位号 `J_LCD`",
+      "reason": "屏幕接口属于整机外接模块，购买前务必核对供电电压（3.3V/5V）和物理封装"
+    },
+    {
+      "item": "核心开发板与配套排针/排母（防焊坏可插拔备件）",
+      "spec": "CON2.0MM-PAD-18",
+      "suggested_qty": 1,
+      "source_hint": "对应位号 `U1`",
+      "reason": "核心板建议配母座插拔安装，先独立通电测试底板电源正常后再插入主控"
+    },
+    {
+      "item": "音频模块 / 微型扬声器（4Ω 或 8Ω 腔体喇叭 + I2S 麦克风模块）",
+      "spec": "CONN-TH_7P-P2.54_C9900012194",
+      "suggested_qty": 1,
+      "source_hint": "对应位号 `U_AMP`",
+      "reason": "检测到音频扩展排针，需搭配对应扬声器/麦克风成品模组使用"
+    },
+    {
+      "item": "3D 外壳紧固螺丝套装（M3 螺丝 + M3 六角铜柱/自攻螺钉）",
+      "spec": "孔径约 3.0mm，建议配 6mm–10mm 长度规格",
+      "suggested_qty": 4,
+      "source_hint": "PCB 共检测到 1 个非金属化孔",
+      "reason": "用于将 PCB 锁紧在自动生成的 3D 打印外壳定位柱上"
+    }
+  ],
+  "pcb_order": {
+    "width_mm": 48.0,
+    "height_mm": 75.0,
+    "copper_layers": 2,
+    "min_track_mm": 0.2,
+    "min_via_hole_mm": 0.35,
+    "min_via_dia_mm": 0.7,
+    "within_100x100": true,
+    "recommended_thickness_mm": "1.6 mm（默认通用强度，与 3D 外壳卡槽匹配）",
+    "surface_finish_advice": "有铅喷锡（手焊新手最友好）或沉金",
+    "via_covering_advice": "过孔盖油（防止手焊时连锡短路）",
+    "notes": [
+      "当前尺寸 48.0 x 75.0 mm ≤ 100 x 100 mm，符合嘉立创常规小板打样优惠区间。",
+      "标准 2 层板新手推荐『有铅喷锡（熔点低更好上锡）』或『沉金（焊盘更平整）』。"
+    ]
+  }
+}

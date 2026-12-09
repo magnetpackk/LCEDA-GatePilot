@@ -1,0 +1,60 @@
+{
+  "project_name": "WishVoiceDemo",
+  "template_id": "usb_ldo",
+  "out_dir": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3",
+  "project_dir": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3/project",
+  "blueprint_md_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3/blueprint/schematic_blueprint.md",
+  "pin_plan_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3/blueprint/pin_plan.json",
+  "manifest_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3/scaffold_manifest.json",
+  "requested_size_mm": [
+    54.0,
+    82.0
+  ],
+  "actual_size_mm": [
+    54.0,
+    82.0
+  ],
+  "holes_mode": "m2",
+  "holes_placed": [
+    {
+      "corner": "bottom_left",
+      "status": "placed",
+      "x_mm": 3.5,
+      "y_mm": 3.5,
+      "diameter_mm": 2.2,
+      "min_clearance_mm": 6.339,
+      "reason": "满足安全铜净空，已自动写入 NPTH 定位孔"
+    },
+    {
+      "corner": "bottom_right",
+      "status": "placed",
+      "x_mm": 50.5,
+      "y_mm": 3.5,
+      "diameter_mm": 2.2,
+      "min_clearance_mm": 11.916,
+      "reason": "满足安全铜净空，已自动写入 NPTH 定位孔"
+    },
+    {
+      "corner": "top_left",
+      "status": "placed",
+      "x_mm": 3.5,
+      "y_mm": 78.5,
+      "diameter_mm": 2.2,
+      "min_clearance_mm": 32.532,
+      "reason": "满足安全铜净空，已自动写入 NPTH 定位孔"
+    },
+    {
+      "corner": "top_right",
+      "status": "placed",
+      "x_mm": 50.5,
+      "y_mm": 78.5,
+      "diameter_mm": 2.2,
+      "min_clearance_mm": 8.327,
+      "reason": "满足安全铜净空，已自动写入 NPTH 定位孔"
+    }
+  ],
+  "validation_passed": true,
+  "validation_errors": 0,
+  "project_tree_sha256": "07cf451d72e59cb9e7b25a4377f74e26c0acdf3a9fd2b180e2c67d1d0cdbd1a5",
+  "warnings": []
+}

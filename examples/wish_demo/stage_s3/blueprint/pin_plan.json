@@ -1,0 +1,26 @@
+{
+  "project_name": "WishVoiceDemo",
+  "template_id": "usb_ldo",
+  "power_rails": [
+    "5V / VBUS (Type-C 输入)",
+    "VBAT / VSYS (锂电池经拨动开关)",
+    "3V3 / ESP_3V3 (LDO 低压差稳压输出，核心系统供电)",
+    "GND (全板统一参考地)"
+  ],
+  "interactions": [
+    "voice",
+    "button"
+  ],
+  "pin_allocations": [
+    {
+      "function": "LDO 3.0V/3.3V 输出供电轨",
+      "gpio": "ESP_3V3 / 3V3",
+      "note": "先用万用表确认空载稳压正常，再插接外置核心板"
+    },
+    {
+      "function": "预留负载 / 核心板接口",
+      "gpio": "J_BAT (2.54mm 2P)",
+      "note": "可扩展外接 ESP32-C3 / S3 核心板供电与用户交互电路"
+    }
+  ]
+}

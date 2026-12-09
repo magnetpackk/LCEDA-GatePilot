@@ -1,0 +1,26 @@
+﻿序号,立创编号(Supplier Part),原厂型号/器件(Manufacturer Part),规格参数(Value),封装(Footprint),单板用量,备件余量,建议采购总数,位号(Designator),焊接友好度,采购/焊接提示
+1,C96123,47uF,47uF,C1206,2,5,7,"C1,C2",EASY_HAND,直插或大封装贴片，普通电烙铁即可轻松手焊
+2,C14860,10uF,10uF,C1206,2,5,7,"C3,C4",EASY_HAND,直插或大封装贴片，普通电烙铁即可轻松手焊
+3,C1711,100nF,100nF,C0805,4,5,9,"C5,C6,C7,C8",EASY_HAND,直插或大封装贴片，普通电烙铁即可轻松手焊
+4,C1711,CL21B104KBCNNNC,100nF,C0805,1,5,6,C9,EASY_HAND,直插或大封装贴片，普通电烙铁即可轻松手焊
+5,C456148,"PMEG3050BEP,115","PMEG3050BEP,115",SOD-128_L3.7-W2.5-LS4.7-RD,1,2,3,D1,MODERATE_HAND,通用贴片/插件，焊接前请核对 1 脚与极性方向
+6,C36717,LiPo BAT_2P,={Manufacturer Part},HDR-TH_2P-P2.54-V-M,1,0,1,J_BAT,EASY_HAND,直插或大封装贴片，普通电烙铁即可轻松手焊
+7,C9900022282,Liyu FPC-12P (13-k),={Manufacturer Part},CONN-TH_12P-P3.50_KEFA_KF2EDGSRMG-3.5-2X6P,1,0,1,J_LCD,EASY_HAND,直插或大封装贴片，普通电烙铁即可轻松手焊
+8,C20634975,AO3401,={Manufacturer Part},SOT-23-3_L2.9-W1.6-P1.90-LS2.8-BR,1,2,3,Q1,MODERATE_HAND,中小型贴片封装；老手配助焊剂可焊，小白可备余量或走 SMT 基础库
+9,C20917,AO3400A,={Manufacturer Part},SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR,1,2,3,Q2,MODERATE_HAND,中小型贴片封装；老手配助焊剂可焊，小白可备余量或走 SMT 基础库
+10,C149504,100k,100kΩ,R0805,16,8,24,"R1,R10,R11,R12,R13,R14,R15,R16,R18,R19,R20,R21,R22,R4,R6,R9",EASY_HAND,直插或大封装贴片，普通电烙铁即可轻松手焊
+11,C38522,0805W8F1002T5E,10kΩ,R0805,1,5,6,R17,EASY_HAND,直插或大封装贴片，普通电烙铁即可轻松手焊
+12,C149504,0805W8F1003T5E,100kΩ,R0805,1,5,6,R2,EASY_HAND,直插或大封装贴片，普通电烙铁即可轻松手焊
+13,C38522,10k,10kΩ,R0805,1,5,6,R3,EASY_HAND,直插或大封装贴片，普通电烙铁即可轻松手焊
+14,C17539,200k,200kΩ,R0805,1,5,6,R5,EASY_HAND,直插或大封装贴片，普通电烙铁即可轻松手焊
+15,C17576,24R,24Ω,R0805,2,5,7,"R7,R8",EASY_HAND,直插或大封装贴片，普通电烙铁即可轻松手焊
+16,C22355741,SS-12D00-G3,={Manufacturer Part},SW-TH_3P-L8.8-W3.9-P2.50_SS12D00G3,1,2,3,SW1,EASY_HAND,直插或大封装贴片，普通电烙铁即可轻松手焊
+17,C9900006581,KEY_TALK,={Manufacturer Part},SW-SMD_MSK-03B,1,2,3,SW2,RECOMMEND_SMT,高密度/细间距或无外露引脚，强烈建议走嘉立创 SMT 贴片
+18,C9900006581,KEY_PWR,={Manufacturer Part},SW-SMD_MSK-03B,1,2,3,SW3,RECOMMEND_SMT,高密度/细间距或无外露引脚，强烈建议走嘉立创 SMT 贴片
+19,C9900006581,KEY_AUX,={Manufacturer Part},SW-SMD_MSK-03B,1,2,3,SW4,RECOMMEND_SMT,高密度/细间距或无外露引脚，强烈建议走嘉立创 SMT 贴片
+20,C9900078766,ESP32-S31-Zero,={Manufacturer Part},CONN-TH_18P-P2.00_C9900078766,1,0,1,U1,EASY_HAND,直插或大封装贴片，普通电烙铁即可轻松手焊
+21,C403651,ME6211C30M5G-N,={Manufacturer Part},SOT-23-5_L2.9-W1.6-P0.95-LS2.8-BL,1,2,3,U2,MODERATE_HAND,中小型贴片封装；老手配助焊剂可焊，小白可备余量或走 SMT 基础库
+22,C571201,SN74LVC245ADWR,={Manufacturer Part},SOIC-20_L12.8-W7.5-P1.27-LS10.3-BL,1,0,1,U3,MODERATE_HAND,中小型贴片封装；老手配助焊剂可焊，小白可备余量或走 SMT 基础库
+23,C9900012194,MAX98357A,={Manufacturer Part},CONN-TH_7P-P2.54_C9900012194,1,0,1,U_AMP,EASY_HAND,直插或大封装贴片，普通电烙铁即可轻松手焊
+24,C9900216472,TP4057-500mA,={Manufacturer Part},CONN-TH_A2547WV-4P,1,0,1,U_CHG,EASY_HAND,直插或大封装贴片，普通电烙铁即可轻松手焊
+25,C9900022283,INMP441,={Manufacturer Part},CONN-TH_6P-P3.50_KEFA_KF2EDGSRMG-3.5-2X3P,1,0,1,U_MIC,EASY_HAND,直插或大封装贴片，普通电烙铁即可轻松手焊

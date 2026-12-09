@@ -394,5 +394,7 @@
         "5V / VSYS 电源输入"
       ]
     }
-  ]
+  ],
+  "selftest_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_handoff/bringup_selftest.c",
+  "troubleshooting_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_handoff/troubleshooting_guide.md"
 }

@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0",
+  "project_name": "WishVoiceDemo",
+  "workspace_dir": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo",
+  "created_at": "2026-12-09T09:37:15+08:00",
+  "updated_at": "2026-12-09T09:37:26+08:00",
+  "stages": [
+    {
+      "stage_id": "S0",
+      "title": "需求许愿与边界澄清",
+      "description": "用大白话锁定供电、无线、交互、尺寸、预算与焊接能力",
+      "status": "completed",
+      "updated_at": "2026-12-09T09:37:15+08:00",
+      "artifacts": [
+        "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/design_spec.json"
+      ],
+      "summary": "已完成需求规格与方案对比输出"
+    },
+    {
+      "stage_id": "S1",
+      "title": "多方案白话对比与拍板",
+      "description": "给出经济版/均衡版/精致版对比卡，由用户拍板选型",
+      "status": "completed",
+      "updated_at": "2026-12-09T09:37:15+08:00",
+      "artifacts": [
+        "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/architecture_options.md"
+      ],
+      "summary": "已完成需求规格与方案对比输出"
+    },
+    {
+      "stage_id": "S2",
+      "title": "关键器件选型与可采购预检",
+      "description": "提前核验立创 C 料号与手工焊接/SMT 分工，避免画完买不到或焊不了",
+      "status": "completed",
+      "updated_at": "2026-12-09T09:37:15+08:00",
+      "artifacts": [
+        "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/selected_parts.json"
+      ],
+      "summary": "已生成（选定方案 `economy`，预估核心器件参考费用 ¥31.9）"
+    },
+    {
+      "stage_id": "S3",
+      "title": "原理图规划与起步工程生成",
+      "description": "生成电源树/引脚规划蓝图与通过 format validate 校验的 .eprj3 工程",
+      "status": "completed",
+      "updated_at": "2026-12-09T09:37:26+08:00",
+      "artifacts": [
+        "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3/project",
+        "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3/blueprint/schematic_blueprint.md"
+      ],
+      "summary": "已生成 usb_ldo 起步工程 (54.0x82.0mm)，format validate=True"
+    },
+    {
+      "stage_id": "S4",
+      "title": "PCB 机电前置设计与投板门禁",
+      "description": "完成 G1-G5 扩展 DFM 质检、隔离改版修复与多模型交叉盲审",
+      "status": "pending",
+      "updated_at": "",
+      "artifacts": [],
+      "summary": ""
+    },
+    {
+      "stage_id": "S5",
+      "title": "一键下单采购包与打样参数卡",
+      "description": "生成带防弹飞冗余备件的立创 BOM、非电子清单与嘉立创制板参数卡",
+      "status": "pending",
+      "updated_at": "",
+      "artifacts": [],
+      "summary": ""
+    },
+    {
+      "stage_id": "S6",
+      "title": "机电协同参数化 3D 外壳生成",
+      "description": "读取真实 PCB 板框、孔位与边缘按键直出可打印 OpenSCAD 3D 外壳",
+      "status": "pending",
+      "updated_at": "",
+      "artifacts": [],
+      "summary": ""
+    },
+    {
+      "stage_id": "S7",
+      "title": "零漂移固件引脚与自检程序",
+      "description": "以 PCB PAD_NET 为真值生成可编译 .h 头文件与上电自检骨架代码",
+      "status": "pending",
+      "updated_at": "",
+      "artifacts": [],
+      "summary": ""
+    },
+    {
+      "stage_id": "S8",
+      "title": "分步焊接、万用表排错与总装",
+      "description": "按电源->主控->外设分阶段焊接清单、短路排错决策树与装壳验收",
+      "status": "pending",
+      "updated_at": "",
+      "artifacts": [],
+      "summary": ""
+    }
+  ]
+}
