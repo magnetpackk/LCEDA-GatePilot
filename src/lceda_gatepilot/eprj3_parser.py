@@ -119,6 +119,15 @@ def transform_pcb_point(
     return bx_mil * MIL_TO_MM, by_mil * MIL_TO_MM
 
 
+def _rotate_offset(dx: float, dy: float, angle_deg: float) -> tuple[float, float]:
+    """Rotate a 2D offset vector (dx, dy) counter-clockwise by angle_deg degrees."""
+    if abs(dx) < 1e-12 and abs(dy) < 1e-12:
+        return 0.0, 0.0
+    rad = math.radians(angle_deg)
+    ca, sa = math.cos(rad), math.sin(rad)
+    return dx * ca - dy * sa, dx * sa + dy * ca
+
+
 def _sample_arc(sx: float, sy: float, ex: float, ey: float, sweep_deg: float, max_chord_err_mm: float = 0.005) -> list[tuple[float, float]]:
     if abs(sweep_deg) < 1e-3:
         return [(ex, ey)]
@@ -751,13 +760,28 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
                     pnum = str(fd.get("num", ""))
                     raw_pad_angle = float(fd.get("padAngle", 0.0) or 0.0)
                     pad_angle = ((-raw_pad_angle if is_bottom else raw_pad_angle) + angle_deg) % 360.0
-                    net = pad_nets_by_fp_pad.get((comp_id, pnum, fid)) or pad_nets.get((comp_id, pnum), "")
+                    net = (
+                        pad_nets_by_fp_pad[(comp_id, pnum, fid)]
+                        if (comp_id, pnum, fid) in pad_nets_by_fp_pad
+                        else pad_nets.get((comp_id, pnum), "")
+                    )
 
                     hole_obj = fd.get("hole")
                     plated = bool(fd.get("plated", True))
                     hw_mm = float(hole_obj.get("width", 0.0) or 0.0) * MIL_TO_MM if isinstance(hole_obj, dict) else None
                     hh_mm = float(hole_obj.get("height", 0.0) or 0.0) * MIL_TO_MM if isinstance(hole_obj, dict) else None
                     htype = str(hole_obj.get("holeType", "ROUND")) if isinstance(hole_obj, dict) else None
+                    hx: float | None = None
+                    hy: float | None = None
+                    rel_ang = float(fd.get("relativeAngle", 0.0) or 0.0)
+                    hole_ang: float | None = (pad_angle + (-rel_ang if is_bottom else rel_ang)) % 360.0 if isinstance(hole_obj, dict) else None
+                    if isinstance(hole_obj, dict):
+                        h_off_x = float(fd.get("padOffsetX", 0.0) or 0.0)
+                        h_off_y = float(fd.get("padOffsetY", 0.0) or 0.0)
+                        rox, roy = _rotate_offset(h_off_x, h_off_y, raw_pad_angle)
+                        hx, hy = transform_pcb_point(
+                            lx + rox, ly + roy, cx_mil, cy_mil, angle_deg, is_bottom
+                        )
 
                     top_exp = fd.get("topSolderExpansion")
                     bot_exp = fd.get("bottomSolderExpansion")
@@ -783,6 +807,9 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
                         hole_width_mm=hw_mm,
                         hole_height_mm=hh_mm,
                         hole_type=htype,
+                        hole_x_mm=hx,
+                        hole_y_mm=hy,
+                        hole_angle_deg=hole_ang,
                         top_solder_exp_mm=top_exp_mm,
                         bottom_solder_exp_mm=bot_exp_mm,
                         source_file=pcb_path.as_posix(),
@@ -792,13 +819,9 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
                     pads.append(pad_obj)
                     if net:
                         snap.nets.setdefault(net, []).append(f"{designator}.{pnum}")
-                    if hole_obj and not plated:
-                        # 计算孔偏移后的板级位置
-                        h_off_x = float(fd.get("padOffsetX", 0.0) or 0.0)
-                        h_off_y = float(fd.get("padOffsetY", 0.0) or 0.0)
-                        hx, hy = transform_pcb_point(lx + h_off_x, ly + h_off_y, cx_mil, cy_mil, angle_deg, is_bottom)
-                        rel_ang = float(fd.get("relativeAngle", 0.0) or 0.0)
-                        hole_ang = (pad_angle + (-rel_ang if is_bottom else rel_ang)) % 360.0
+                    if isinstance(hole_obj, dict) and not plated:
+                        if hx is None or hy is None:
+                            hx, hy = bx, by
                         snap.holes.append(
                             HoleInfo(
                                 hole_id=f"{comp_id}:{fid}",
@@ -808,7 +831,7 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
                                 width_mm=hw_mm or 0.0,
                                 height_mm=hh_mm or 0.0,
                                 hole_type=htype or "ROUND",
-                                angle_deg=hole_ang,
+                                angle_deg=hole_ang if hole_ang is not None else pad_angle,
                                 comp_id=comp_id,
                                 designator=designator,
                                 own_copper_d_mm=max(pw, ph),
@@ -817,6 +840,36 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
                                 source_ticket=frec.ticket,
                             )
                         )
+                elif frtype == "FILL" and fd.get("layerId") == 12:
+                    raw_path = fd.get("path")
+                    c_items = raw_path if (isinstance(raw_path, list) and raw_path and isinstance(raw_path[0], list)) else ([raw_path] if isinstance(raw_path, list) else [])
+                    for c_idx, item in enumerate(c_items):
+                        if isinstance(item, list) and len(item) >= 4 and str(item[0]).upper() == "CIRCLE":
+                            try:
+                                lx, ly, rad = float(item[1]), float(item[2]), float(item[3])
+                            except (TypeError, ValueError):
+                                continue
+                            if rad > 0:
+                                bx, by = transform_pcb_point(lx, ly, cx_mil, cy_mil, angle_deg, is_bottom)
+                                d_mm = 2.0 * rad * MIL_TO_MM
+                                snap.holes.append(
+                                    HoleInfo(
+                                        hole_id=f"{comp_id}:{fid}:{c_idx}",
+                                        kind="NPTH_LOCATOR",
+                                        x_mm=bx,
+                                        y_mm=by,
+                                        width_mm=d_mm,
+                                        height_mm=d_mm,
+                                        hole_type="ROUND",
+                                        angle_deg=0.0,
+                                        comp_id=comp_id,
+                                        designator=designator,
+                                        own_copper_d_mm=0.0,
+                                        source_file=pcb_path.as_posix(),
+                                        source_doc_uuid=fp_uuid,
+                                        source_ticket=frec.ticket,
+                                    )
+                                )
                 elif frtype in ("LINE", "POLY") and fd.get("layerId") in (3, 4):
                     flid = int(fd.get("layerId"))
                     eff_layer = mirror_layer_for_bottom(flid) if is_bottom else flid
@@ -958,31 +1011,76 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
         if rtype == "PAD":
             hole_obj = d.get("hole")
             plated = bool(d.get("plated", True))
-            pw, ph, _ = _compute_pad_size_mm(d)
-            bx = float(d.get("centerX", 0.0) or 0.0) * MIL_TO_MM
-            by = float(d.get("centerY", 0.0) or 0.0) * MIL_TO_MM
-            if hole_obj and not plated:
+            pw, ph, ptype = _compute_pad_size_mm(d)
+            pad_cx_mil = float(d.get("centerX", 0.0) or 0.0)
+            pad_cy_mil = float(d.get("centerY", 0.0) or 0.0)
+            bx = pad_cx_mil * MIL_TO_MM
+            by = pad_cy_mil * MIL_TO_MM
+            pad_angle = float(d.get("padAngle", 0.0) or 0.0) % 360.0
+            rel_ang = float(d.get("relativeAngle", 0.0) or 0.0)
+            hole_ang = (pad_angle + rel_ang) % 360.0
+            hx = bx
+            hy = by
+            hw: float | None = None
+            hh: float | None = None
+            ht: str | None = None
+            if isinstance(hole_obj, dict):
                 hw = float(hole_obj.get("width", 0.0) or 0.0) * MIL_TO_MM
                 hh = float(hole_obj.get("height", 0.0) or 0.0) * MIL_TO_MM
                 ht = str(hole_obj.get("holeType", "ROUND"))
+                h_off_x = float(d.get("padOffsetX", 0.0) or 0.0)
+                h_off_y = float(d.get("padOffsetY", 0.0) or 0.0)
+                rox, roy = _rotate_offset(h_off_x, h_off_y, pad_angle)
+                hx = (pad_cx_mil + rox) * MIL_TO_MM
+                hy = (pad_cy_mil + roy) * MIL_TO_MM
+            if isinstance(hole_obj, dict) and not plated:
                 snap.holes.append(
                     HoleInfo(
                         hole_id=rid,
                         kind="NPTH_SLOT" if ht == "SLOT" else "NPTH_PAD",
-                        x_mm=bx,
-                        y_mm=by,
-                        width_mm=hw,
-                        height_mm=hh,
-                        hole_type=ht,
-                        angle_deg=float(d.get("padAngle", 0.0) or 0.0),
+                        x_mm=hx,
+                        y_mm=hy,
+                        width_mm=hw or 0.0,
+                        height_mm=hh or 0.0,
+                        hole_type=ht or "ROUND",
+                        angle_deg=hole_ang,
                         own_copper_d_mm=max(pw, ph) if max(pw, ph) > 0.05 else 0.0,
                         source_file=pcb_path.as_posix(),
                         source_doc_uuid=pcb_scope.uuid,
                         source_ticket=rec.ticket,
                     )
                 )
-            elif plated:
-                snap.skipped_record_counts["BOARD_PLATED_PAD"] = snap.skipped_record_counts.get("BOARD_PLATED_PAD", 0) + 1
+            else:
+                top_exp = d.get("topSolderExpansion")
+                bot_exp = d.get("bottomSolderExpansion")
+                snap.board_pads.append(
+                    PadInfo(
+                        pad_id=rid,
+                        num=str(d.get("num", "")),
+                        comp_id="",
+                        designator="BOARD",
+                        layer_id=int(d.get("layerId", 12) or 12),
+                        x_mm=bx,
+                        y_mm=by,
+                        width_mm=pw,
+                        height_mm=ph,
+                        angle_deg=pad_angle,
+                        pad_type=ptype,
+                        net=str(d.get("netName") or ""),
+                        plated=plated,
+                        hole_width_mm=hw,
+                        hole_height_mm=hh,
+                        hole_type=ht,
+                        hole_x_mm=hx if isinstance(hole_obj, dict) else None,
+                        hole_y_mm=hy if isinstance(hole_obj, dict) else None,
+                        hole_angle_deg=hole_ang if isinstance(hole_obj, dict) else None,
+                        top_solder_exp_mm=float(top_exp) * MIL_TO_MM if top_exp is not None else None,
+                        bottom_solder_exp_mm=float(bot_exp) * MIL_TO_MM if bot_exp is not None else None,
+                        source_file=pcb_path.as_posix(),
+                        source_doc_uuid=pcb_scope.uuid,
+                        source_ticket=rec.ticket,
+                    )
+                )
         elif rtype == "VIA":
             top_exp = d.get("topSolderExpansion")
             bot_exp = d.get("bottomSolderExpansion")
@@ -1050,7 +1148,40 @@ def parse_eprj3_project(project_dir: str | Path) -> ProjectSnapshot:
                     )
                 )
         elif rtype in ("ARC", "FILL") and int(d.get("layerId", 0) or 0) in (1, 2, 12, 15, 16):
-            snap.skipped_record_counts[f"COPPER_{rtype}"] = snap.skipped_record_counts.get(f"COPPER_{rtype}", 0) + 1
+            handled_fill = False
+            if rtype == "FILL" and int(d.get("layerId", 0) or 0) == 12:
+                raw_path = d.get("path")
+                c_items = (
+                    raw_path
+                    if (isinstance(raw_path, list) and raw_path and isinstance(raw_path[0], list))
+                    else ([raw_path] if isinstance(raw_path, list) else [])
+                )
+                for c_idx, item in enumerate(c_items):
+                    if isinstance(item, list) and len(item) >= 4 and str(item[0]).upper() == "CIRCLE":
+                        try:
+                            lx, ly, rad = float(item[1]), float(item[2]), float(item[3])
+                        except (TypeError, ValueError):
+                            continue
+                        if rad > 0:
+                            snap.holes.append(
+                                HoleInfo(
+                                    hole_id=f"board:{rid}:{c_idx}",
+                                    kind="NPTH_LOCATOR",
+                                    x_mm=lx * MIL_TO_MM,
+                                    y_mm=ly * MIL_TO_MM,
+                                    width_mm=2.0 * rad * MIL_TO_MM,
+                                    height_mm=2.0 * rad * MIL_TO_MM,
+                                    hole_type="ROUND",
+                                    angle_deg=0.0,
+                                    own_copper_d_mm=0.0,
+                                    source_file=pcb_path.as_posix(),
+                                    source_doc_uuid=pcb_scope.uuid,
+                                    source_ticket=rec.ticket,
+                                )
+                            )
+                            handled_fill = True
+            if not handled_fill:
+                snap.skipped_record_counts[f"COPPER_{rtype}"] = snap.skipped_record_counts.get(f"COPPER_{rtype}", 0) + 1
         elif rtype == "STRING" and int(d.get("layerId", 0) or 0) in (3, 4):
             snap.silk_items.append(
                 SilkItem(

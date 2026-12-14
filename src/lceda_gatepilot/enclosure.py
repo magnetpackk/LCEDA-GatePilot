@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -13,7 +14,7 @@ from .autofix import GATEPILOT_MARKER
 from .eprj3_parser import parse_eprj3_project
 from .geometry import bbox_of_points
 from .models import ComponentInfo, ProjectSnapshot
-from .wish import ensure_writable_artifacts, find_writable_journey, update_journey_stage
+from .wish import ensure_safe_output_dir, ensure_writable_artifacts, find_writable_journey, update_journey_stage
 
 
 @dataclass
@@ -103,6 +104,8 @@ def _classify_holes(snap: ProjectSnapshot, min_x: float, min_y: float) -> tuple[
         if not c.dnp and ("MIC" in c.designator.upper() or "MIC" in c.device_name.upper() or "麦克风" in c.device_name)
     ]
     for idx, h in enumerate(snap.holes, 1):
+        if h.kind == "NPTH_LOCATOR":
+            continue
         rx = round(h.x_mm - min_x, 3)
         ry = round(h.y_mm - min_y, 3)
         dia = round(max(h.width_mm, h.height_mm), 3)
@@ -222,6 +225,10 @@ def _detect_edge_and_top_features(
     return side_cuts, top_cuts
 
 
+def _sanitize_scad_comment(text: Any) -> str:
+    return re.sub(r"[\r\n]+", " ", str(text or "")).strip()
+
+
 def _render_scad_source(
     result: EnclosureResult,
     outline: list[tuple[float, float]],
@@ -236,7 +243,7 @@ def _render_scad_source(
 
     scad: list[str] = [
         f"// =============================================================================",
-        f"// {result.project_name} - LCEDA-GatePilot 参数化机电协同 3D 外壳",
+        f"// {_sanitize_scad_comment(result.project_name)} - LCEDA-GatePilot 参数化机电协同 3D 外壳",
         f"// 工程指纹 SHA-256: {result.project_tree_sha256}",
         f"// 实测 PCB 板框: {result.pcb_width_mm:.2f} mm x {result.pcb_height_mm:.2f} mm ({len(outline)} 个边界顶点)",
         f"// =============================================================================",
@@ -295,26 +302,32 @@ def _render_scad_source(
         z_center = f"pcb_z1 + ({sc.z_offset_from_pcb_top_mm:.2f})"
         if sc.edge == "LEFT":
             scad.append(
-                f"        // {sc.designator}: {sc.reason} ({sc.edge})"
+                f"        // {_sanitize_scad_comment(sc.designator)}: {_sanitize_scad_comment(sc.reason)} ({_sanitize_scad_comment(sc.edge)})"
             )
             scad.append(
                 f"        translate([-clearance - wall - 1.5, {sc.center_y_mm - sc.opening_width_mm / 2:.3f}, {z_center}]) "
                 f"cube([{cut_depth:.2f}, {sc.opening_width_mm:.2f}, {sc.opening_height_mm:.2f}]);"
             )
         elif sc.edge == "RIGHT":
-            scad.append(f"        // {sc.designator}: {sc.reason} ({sc.edge})")
+            scad.append(
+                f"        // {_sanitize_scad_comment(sc.designator)}: {_sanitize_scad_comment(sc.reason)} ({_sanitize_scad_comment(sc.edge)})"
+            )
             scad.append(
                 f"        translate([pcb_w - 2.0, {sc.center_y_mm - sc.opening_width_mm / 2:.3f}, {z_center}]) "
                 f"cube([{cut_depth:.2f}, {sc.opening_width_mm:.2f}, {sc.opening_height_mm:.2f}]);"
             )
         elif sc.edge == "BOTTOM_EDGE":
-            scad.append(f"        // {sc.designator}: {sc.reason} ({sc.edge})")
+            scad.append(
+                f"        // {_sanitize_scad_comment(sc.designator)}: {_sanitize_scad_comment(sc.reason)} ({_sanitize_scad_comment(sc.edge)})"
+            )
             scad.append(
                 f"        translate([{sc.center_x_mm - sc.opening_width_mm / 2:.3f}, -clearance - wall - 1.5, {z_center}]) "
                 f"cube([{sc.opening_width_mm:.2f}, {cut_depth:.2f}, {sc.opening_height_mm:.2f}]);"
             )
         elif sc.edge == "TOP_EDGE":
-            scad.append(f"        // {sc.designator}: {sc.reason} ({sc.edge})")
+            scad.append(
+                f"        // {_sanitize_scad_comment(sc.designator)}: {_sanitize_scad_comment(sc.reason)} ({_sanitize_scad_comment(sc.edge)})"
+            )
             scad.append(
                 f"        translate([{sc.center_x_mm - sc.opening_width_mm / 2:.3f}, pcb_h - 2.0, {z_center}]) "
                 f"cube([{sc.opening_width_mm:.2f}, {cut_depth:.2f}, {sc.opening_height_mm:.2f}]);"
@@ -347,7 +360,7 @@ def _render_scad_source(
     for mh in mounting_holes:
         boss_d = max(mh.diameter_mm + 3.0, 5.4)
         scad.append(
-            f"            // 定位螺丝柱 ({mh.related_component})"
+            f"            // 定位螺丝柱 ({_sanitize_scad_comment(mh.related_component)})"
         )
         scad.append(
             f"            translate([{mh.x_mm:.3f}, {mh.y_mm:.3f}, base_floor]) "
@@ -464,7 +477,7 @@ def generate_enclosure(
         raise ValueError("外壳壁厚、板厚和净空高度必须为有限正数，装配公差必须为有限非负数")
 
     src = Path(project_dir).resolve()
-    dst = Path(out_dir).resolve()
+    dst = ensure_safe_output_dir(out_dir)
     if src == dst or dst.is_relative_to(src) or src.is_relative_to(dst):
         raise ValueError(f"out_dir ({dst}) 与原工程目录 ({src}) 不得重叠")
     if dst.exists() and any(dst.iterdir()) and not (dst / GATEPILOT_MARKER).is_file() and not force_overwrite:
@@ -472,6 +485,22 @@ def generate_enclosure(
 
     jp = find_writable_journey(Path(journey_path) if journey_path else dst.parent / "project_journey.json", src)
     snap = parse_eprj3_project(src)
+    if jp is not None:
+        raw_jp = json.loads(jp.read_text(encoding="utf-8"))
+        s4_row = next((s for s in (raw_jp.get("stages") or []) if s.get("stage_id") == "S4"), None)
+        if s4_row and s4_row.get("source_sha256") and s4_row.get("source_sha256") != snap.project_tree_sha256:
+            update_journey_stage(
+                jp,
+                "S4",
+                "awaiting_confirmation",
+                summary="工程文件自 S4 确认后发生变更，已失效，需重新执行门禁确认",
+                approval_status="pending_confirmation",
+            )
+            raise ValueError(
+                f"当前工程指纹 ({snap.project_tree_sha256[:12]}) 与 S4 已确认指纹 ({str(s4_row['source_sha256'])[:12]}) 不一致；请先重新通过 S4 门禁并确认后再生成 3D 外壳"
+            )
+        elif s4_row and s4_row.get("approval_status") == "pending_confirmation":
+            raise ValueError("S4 门禁处于待重新确认状态 (pending_confirmation)，请先重新通过 S4 门禁并确认后再生成 3D 外壳")
     outline, min_x, min_y, pcb_w, pcb_h = _normalize_outline(snap)
     holes_feat, hole_top_cuts = _classify_holes(snap, min_x, min_y)
     side_cuts, sw_top_cuts = _detect_edge_and_top_features(snap, min_x, min_y, pcb_w, pcb_h)
@@ -565,5 +594,6 @@ def generate_enclosure(
             "completed",
             artifacts=[scad_file.as_posix(), guide_file.as_posix()],
             summary=f"已基于 {len(outline)} 点轮廓生成参数化 3D 外壳 ({outer_w:.1f}x{outer_h:.1f}x{outer_total_h:.1f}mm)",
+            source_sha256=snap.project_tree_sha256,
         )
     return res

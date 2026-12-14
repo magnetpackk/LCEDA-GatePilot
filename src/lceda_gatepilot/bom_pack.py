@@ -12,8 +12,9 @@ from typing import Any
 from . import __version__
 from .autofix import GATEPILOT_MARKER
 from .eprj3_parser import parse_eprj3_project
+from .jlc_rules import JLC_POLICY_SNAPSHOT, evaluate_jlc_free_envelope
 from .models import ComponentInfo, ProjectSnapshot
-from .wish import ensure_writable_artifacts, find_writable_journey, update_journey_stage
+from .wish import ensure_safe_output_dir, ensure_writable_artifacts, find_writable_journey, update_journey_stage
 
 ALLOWED_SPARE_MODES = ("beginner", "standard")
 
@@ -206,12 +207,18 @@ def _analyze_pcb_order(snap: ProjectSnapshot) -> PcbOrderParams:
     min_via_hole = min((v.hole_mm for v in snap.vias if v.hole_mm > 0), default=None)
     min_via_dia = min((v.diameter_mm for v in snap.vias if v.diameter_mm > 0), default=None)
 
-    within_100 = (0.0 < w <= 100.0 and 0.0 < h <= 100.0)
+    jlc_eval = evaluate_jlc_free_envelope(
+        w if w > 0 else None,
+        h if h > 0 else None,
+        layers_count,
+    )
+    within_100 = bool(jlc_eval.get("within_100x100_and_ge_10mm", False))
     notes: list[str] = []
     if within_100:
-        notes.append(f"当前尺寸 {w} x {h} mm ≤ 100 x 100 mm，符合嘉立创常规小板打样优惠区间。")
+        notes.append(f"当前尺寸 {w} x {h} mm 在 10–100 mm 区间内，符合嘉立创常规小板打样几何尺寸窗口（实际免费资格以下单页为准）。")
     else:
-        notes.append(f"当前尺寸 {w} x {h} mm 超出 100 x 100 mm，下单时将按实际面积计费。")
+        disq = "; ".join(jlc_eval.get("disqualifiers") or [])
+        notes.append(f"当前尺寸 {w} x {h} mm 不满足常规免费打样尺寸/层数边界（{disq or '需按实际面积与工艺规则计费'}）。")
 
     if min_via_hole is not None and min_via_hole < 0.3:
         notes.append(f"检测到最小过孔内径 {min_via_hole:.2f} mm < 0.30 mm，请确认是否触发最小孔径加价或免费过孔规则。")
@@ -251,7 +258,7 @@ def generate_bom_pack(
         raise ValueError(f"不支持的 spare_mode={spare_mode}，可选：{ALLOWED_SPARE_MODES}")
 
     src = Path(project_dir).resolve()
-    dst = Path(out_dir).resolve()
+    dst = ensure_safe_output_dir(out_dir)
     if src == dst or dst.is_relative_to(src) or src.is_relative_to(dst):
         raise ValueError(f"out_dir ({dst}) 与原工程目录 ({src}) 不得重叠，禁止写入原工程内部")
     if dst.exists() and any(dst.iterdir()) and not (dst / GATEPILOT_MARKER).is_file() and not force_overwrite:
@@ -259,6 +266,22 @@ def generate_bom_pack(
 
     jp = find_writable_journey(Path(journey_path) if journey_path else dst.parent / "project_journey.json", src)
     snap = parse_eprj3_project(src)
+    if jp is not None:
+        raw_jp = json.loads(jp.read_text(encoding="utf-8"))
+        s4_row = next((s for s in (raw_jp.get("stages") or []) if s.get("stage_id") == "S4"), None)
+        if s4_row and s4_row.get("source_sha256") and s4_row.get("source_sha256") != snap.project_tree_sha256:
+            update_journey_stage(
+                jp,
+                "S4",
+                "awaiting_confirmation",
+                summary="工程文件自 S4 确认后发生变更，已失效，需重新执行门禁确认",
+                approval_status="pending_confirmation",
+            )
+            raise ValueError(
+                f"当前工程指纹 ({snap.project_tree_sha256[:12]}) 与 S4 已确认指纹 ({str(s4_row['source_sha256'])[:12]}) 不一致；请重新通过 S4 门禁并确认后再生成采购包"
+            )
+        elif s4_row and s4_row.get("approval_status") == "pending_confirmation":
+            raise ValueError("S4 门禁处于待重新确认状态 (pending_confirmation)，请先重新通过 S4 门禁并确认后再生成采购包")
     active_comps = [c for c in snap.components if not c.dnp and not c.exclude_from_bom]
     dnp_comps = [c for c in snap.components if c.dnp or c.exclude_from_bom]
 
@@ -369,14 +392,20 @@ def generate_bom_pack(
         "",
         "## 一、立创商城电子元器件清单（可直接导入 `lcsc_bom.csv`）",
         "",
-        "| 序号 | 立创编号 | 器件型号 / 值 | 封装 | 单板 | 备件 | **下单数** | 位号 | 焊接方式建议 |",
-        "| :---: | :---: | :--- | :--- | :---: | :---: | :---: | :--- | :--- |",
+        "| 序号 | 立创编号 | 器件型号 / 值 | 封装 | 单板 | 总需 | 备件 | **下单数** | 位号 | 焊接方式建议 |",
+        "| :---: | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :--- | :--- |",
     ]
     for it in line_items:
         shop_lines.append(
-            f"| {it.item_no} | `{it.supplier_part}` | `{it.manufacturer_part}` ({it.value}) | `{it.footprint}` | {it.base_qty} | +{it.spare_qty} | **{it.order_qty}** | {', '.join(it.designators)} | `{it.solder_mode}` |"
+            f"| {it.item_no} | `{it.supplier_part}` | `{it.manufacturer_part}` ({it.value}) | `{it.footprint}` | {it.unit_qty} | {it.base_qty} | +{it.spare_qty} | **{it.order_qty}** | {', '.join(it.designators)} | `{it.solder_mode}` |"
         )
-    shop_lines.append("")
+    shop_lines.extend(
+        [
+            "",
+            "> 注：同目录随附的 11 列 `lcsc_bom.csv` 为兼容既往 M6 自动化脚本与立创导入格式保持固定表头，当 `--boards > 1` 时其 `单板用量` 列实际写入的是按套总需基础量 `base_qty`；单板基准用量请以上表 `单板` 列为准。",
+            "",
+        ]
+    )
 
     if missing_lcsc_count > 0:
         shop_lines.append("> ⚠️ **待补料号提示**：上表中标记为 `MISSING` 的器件尚未绑定立创 `C` 编号，下单前可在嘉立创商城确认替换或用 `gatepilot fix --bom-map` 补全。")
@@ -396,20 +425,26 @@ def generate_bom_pack(
         shop_lines.append("- 本板暂未检测到电池/屏幕/安装孔等额外结构模组。")
     shop_lines.append("")
 
-    shop_lines.extend(
-        [
-            "## 三、新手一次点亮必备工具与耗材自检",
-            "",
-            "- [ ] 恒温电烙铁（尖头 + 刀头）及 **低温含铅焊锡丝**（若纯手焊建议 63/37，熔点低不易虚焊）",
-            "- [ ] **助焊膏/松香笔** + **吸锡带**（焊接 SOIC/Type-C/SOT-23 必备救星，防连锡）",
-            "- [ ] **弯头防静电镊子** + **数字万用表**（通断蜂鸣档 + 直流电压档，上电前必测短路！）",
-            "- [ ] 75%–99% 异丙醇/洗板水 + 棉签（焊后清理多余助焊剂）",
-            "",
-        ]
-    )
+    has_battery_acc = any("锂电池" in a.item or "电池" in a.item for a in accessories)
+    safety_lines = [
+        "## 三、新手一次点亮必备工具与安全自检",
+        "",
+        "- [ ] 恒温电烙铁（尖头 + 刀头）及 **低温含铅焊锡丝（63/37，或改用无铅 SAC305 锡丝，温度高约 30°C）**",
+        "- [ ] **安全与防护（必读）**：焊接务必开启抽风/开窗通风，使用含铅焊锡后须洗手；切勿边焊边进食",
+        "- [ ] **助焊膏/松香笔** + **吸锡带**（焊接 SOIC/Type-C/SOT-23 防连锡）",
+        "- [ ] **弯头防静电镊子** + **数字万用表**（通断蜂鸣档 + 直流电压档，上电前必测短路！）",
+        "- [ ] 75%–99% 异丙醇/洗板水 + 棉签（**易燃液体**：远离热风枪与明火，焊板完全冷却后再擦洗）",
+    ]
+    if has_battery_acc:
+        safety_lines.append("- [ ] **锂电池安全**：接线前务必用万用表二次核对 `BAT+`/`BAT-` 极性；防刺破鼓包，裸板测试期勿放在导电金属桌面")
+    safety_lines.append("")
+    shop_lines.extend(safety_lines)
     shop_file.write_text("\n".join(shop_lines), encoding="utf-8")
 
     # 3. pcb_order_card.md
+    jlc_env = evaluate_jlc_free_envelope(pcb_order.width_mm, pcb_order.height_mm, pcb_order.copper_layers)
+    size_status = "合规" if jlc_env["within_100x100_and_ge_10mm"] else "超限 (ESTIMATE 按面积计价)"
+    layer_status = "合规（1–4 层规则适用，具体可选色以当期领券页为准）" if jlc_env["within_1_to_4_layers"] else "超限（6 层需核对当期专属券或按常规计费）"
     order_lines: list[str] = [
         f"# {snap.project_name} — 嘉立创 PCB 打样参数抄写卡（S5）",
         "",
@@ -424,6 +459,19 @@ def generate_bom_pack(
         f"| **过孔处理方式** | **`{pcb_order.via_covering_advice}`** | 防止手工拖焊或镊子误触造成过孔短路 |",
         f"| **最小线宽 / 最小过孔** | 线宽 `{pcb_order.min_track_mm or '-'} mm` / 孔径 `{pcb_order.min_via_hole_mm or '-'} mm` | 自动扫描全板所有走线与过孔的最小值 |",
         "| **确认生产稿** | 强烈建议勾选 **需要确认生产稿** | 下单后可再用本工具/人工核对板框、安装孔和正反丝印 |",
+        "",
+        f"## 嘉立创免费打样券合规核验（{JLC_POLICY_SNAPSHOT}，仅核对，严禁自动下单或付款）",
+        "",
+        "| 核验项 | 当前工程状态 | 规则约束与人工确认要点 |",
+        "| :--- | :--- | :--- |",
+        f"| **尺寸边界 (`10–100 mm`)** | `{size_status}` | 长宽均须落在 `10.00–100.00 mm` |",
+        f"| **层数边界 (`1–4 层`)** | `{layer_status}` | 详见下方由统一规则模块 (`jlc_rules`) 生成的政策细则 |",
+        "| **价格与库存属性** | `ESTIMATE` | 未在登录网页实时读价前，任何费用/库存估算均标为 `ESTIMATE`，由您人工确认并完成支付 |",
+        "",
+        "### 免费券细则与人工复核清单（来源：`jlc_rules`）",
+        "",
+        *[f"- {rule_item}" for rule_item in jlc_env.get("process_checklist", [])],
+        *([f"- ⚠️ **阻断/提示**：{dq}" for dq in jlc_env.get("disqualifiers", [])] if jlc_env.get("disqualifiers") else []),
         "",
         "## 下单核对注意事项",
         "",
@@ -458,6 +506,8 @@ def generate_bom_pack(
             "S5",
             "completed",
             artifacts=[csv_file.as_posix(), shop_file.as_posix(), order_file.as_posix()],
-            summary=f"已生成 {len(line_items)} 行立创 BOM ({boards} 套/{spare_mode} 备件) 与打样参数卡",
+            summary=f"已生成 {len(line_items)} 行立创 BOM ({boards} 套/{spare_mode} 备件) 与打样参数卡（待用户逐项人工核对后手工下单）",
+            approval_status="pending_confirmation",
+            source_sha256=snap.project_tree_sha256,
         )
     return res

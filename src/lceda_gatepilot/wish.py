@@ -99,6 +99,8 @@ class JourneyStage:
     updated_at: str = ""
     artifacts: list[str] = field(default_factory=list)
     summary: str = ""
+    approval_status: str = "not_required"  # not_required | pending_confirmation | approved
+    source_sha256: str = ""
 
 
 @dataclass
@@ -159,6 +161,14 @@ def _slugify_project_name(raw: str) -> str:
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", raw.strip())
     cleaned = re.sub(r"\s+", "_", cleaned).strip("._")
     return cleaned or "WishHardwareProject"
+
+
+def ensure_safe_output_dir(out_dir: str | Path) -> Path:
+    raw = Path(out_dir)
+    for anc in (raw, *raw.parents):
+        if anc.is_symlink():
+            raise ValueError(f"安全限制：输出目录或其父路径不得为符号链接：{anc}")
+    return raw.resolve()
 
 
 def ensure_writable_artifacts(*paths: Path) -> None:
@@ -257,6 +267,8 @@ def update_journey_stage(
     status: str,
     artifacts: list[str] | None = None,
     summary: str = "",
+    approval_status: str | None = None,
+    source_sha256: str = "",
 ) -> ProjectJourney | None:
     """Safely update one stage inside an existing `project_journey.json` file."""
     jp = Path(journey_path)
@@ -278,6 +290,10 @@ def update_journey_stage(
                 st["artifacts"] = existing
             if summary:
                 st["summary"] = summary
+            if approval_status is not None:
+                st["approval_status"] = approval_status
+            if source_sha256:
+                st["source_sha256"] = source_sha256
         stages.append(JourneyStage(**st))
     journey = ProjectJourney(
         schema_version=str(raw.get("schema_version") or "1.0"),
@@ -289,6 +305,178 @@ def update_journey_stage(
     )
     jp.write_text(json.dumps(journey.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
     return journey
+
+
+ALLOWED_GATE_STAGES = ("S1", "S4", "S5", "S8")
+
+
+def _resolve_journey_project_dir(raw: dict[str, Any], stages: list[JourneyStage]) -> Path | None:
+    by_id = {js.stage_id: js for js in stages}
+    s3 = by_id.get("S3")
+    candidates: list[Path] = []
+    if s3 and s3.artifacts:
+        for art in s3.artifacts:
+            p = Path(art)
+            if p.is_dir():
+                candidates.append(p)
+            elif p.is_file():
+                candidates.append(p.parent)
+    ws = raw.get("workspace_dir")
+    if ws:
+        candidates.append(Path(str(ws)) / "stage_s3" / "project")
+    for cand in candidates:
+        if cand.is_dir() and any(cand.glob("*.eprj3")):
+            return cand
+    for cand in candidates:
+        if cand.is_dir() and (cand / "project.json").is_file():
+            return cand
+    return None
+
+
+def confirm_journey_stage(
+    journey_path: str | Path,
+    stage_id: str,
+    note: str = "",
+    project_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Explicitly record human approval for a journey gate stage (`S1`/`S4`/`S5`/`S8`) with prerequisite & SHA checks."""
+    if stage_id not in ALLOWED_GATE_STAGES:
+        raise ValueError(f"仅支持确认人机闸门阶段 {ALLOWED_GATE_STAGES}，不支持：{stage_id}")
+    jp = Path(journey_path)
+    if not jp.is_file():
+        raise FileNotFoundError(f"project_journey.json 不存在：{jp}")
+    ensure_writable_artifacts(jp)
+    raw = json.loads(jp.read_text(encoding="utf-8"))
+    now = _now_iso()
+    stages: list[JourneyStage] = [JourneyStage(**st) for st in (raw.get("stages") or [])]
+    by_id = {js.stage_id: js for js in stages}
+    target_stage = by_id.get(stage_id)
+    if target_stage is None:
+        raise ValueError(f"未找到阶段 ID：{stage_id}")
+
+    def _persist_journey() -> None:
+        journey = ProjectJourney(
+            schema_version=str(raw.get("schema_version") or "1.0"),
+            project_name=str(raw.get("project_name") or ""),
+            workspace_dir=str(raw.get("workspace_dir") or jp.parent.as_posix()),
+            created_at=str(raw.get("created_at") or now),
+            updated_at=now,
+            stages=stages,
+        )
+        jp.write_text(json.dumps(journey.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def _req(sid: str, *, need_completed: bool = False, need_approved: bool = False) -> None:
+        s = by_id.get(sid)
+        if s is None:
+            raise ValueError(f"前置阶段 {sid} 缺失")
+        if need_completed and s.status != "completed":
+            raise ValueError(f"必须先完成前置阶段 {sid} (当前 status={s.status}) 后才能确认 {stage_id}")
+        if need_approved and s.approval_status != "approved":
+            raise ValueError(f"必须先经人工确认前置闸门 {sid} (当前 approval_status={s.approval_status}) 后才能确认 {stage_id}")
+
+    if stage_id == "S1":
+        _req("S0", need_completed=True)
+        _req("S1", need_completed=True)
+    elif stage_id == "S4":
+        _req("S1", need_approved=True)
+        _req("S3", need_completed=True)
+    elif stage_id == "S5":
+        _req("S4", need_completed=True, need_approved=True)
+        _req("S5", need_completed=True)
+    elif stage_id == "S8":
+        _req("S4", need_completed=True, need_approved=True)
+        _req("S5", need_completed=True, need_approved=True)
+        _req("S7", need_completed=True)
+        _req("S8", need_completed=True)
+
+    eff_project_dir = Path(project_dir) if project_dir is not None else _resolve_journey_project_dir(raw, stages)
+    if stage_id in ("S4", "S5", "S8") and (eff_project_dir is None or not eff_project_dir.is_dir()):
+        raise ValueError(f"确认 {stage_id} 阶段必须提供有效工程目录 (--project) 以校验工程指纹 source_sha256")
+
+    curr_sha = ""
+    if eff_project_dir is not None:
+        from .eprj3_parser import parse_eprj3_project
+
+        curr_sha = parse_eprj3_project(eff_project_dir).project_tree_sha256
+        if stage_id in ("S4", "S5", "S8") and not curr_sha:
+            raise ValueError(f"无法计算 {eff_project_dir} 的工程指纹 source_sha256")
+
+        if stage_id == "S4" and target_stage.source_sha256 and target_stage.source_sha256 != curr_sha:
+            for dep_id in ("S5", "S6", "S7", "S8"):
+                dep = by_id.get(dep_id)
+                if dep is None:
+                    continue
+                if dep.status != "completed" and dep.approval_status != "approved":
+                    continue
+                if dep.approval_status == "approved":
+                    dep.approval_status = "pending_confirmation"
+                if dep.status == "completed":
+                    dep.status = "awaiting_confirmation"
+                dep.updated_at = now
+                dep.summary = f"上游 S4 已随新工程指纹重新签核，需基于新版工程重跑 {dep_id}"
+
+        s4 = by_id.get("S4")
+        if stage_id in ("S5", "S8") and (not s4 or not s4.source_sha256 or s4.source_sha256 != curr_sha):
+            if s4 is not None:
+                s4.approval_status = "pending_confirmation"
+                s4.status = "awaiting_confirmation"
+                s4.updated_at = now
+                s4.summary = "工程文件自 S4 确认后发生变更或缺少指纹绑定，已失效，需重新确认 S4"
+                _persist_journey()
+            s4_sha_hint = s4.source_sha256[:12] if (s4 and s4.source_sha256) else "MISSING"
+            raise ValueError(
+                f"当前工程指纹 ({curr_sha[:12]}) 与 S4 已确认指纹 ({s4_sha_hint}) 不一致；请先重新通过 S4 门禁确认"
+            )
+
+        if stage_id in ("S5", "S8") and (not target_stage.source_sha256 or target_stage.source_sha256 != curr_sha):
+            target_stage.approval_status = "pending_confirmation"
+            target_stage.status = "awaiting_confirmation"
+            target_stage.updated_at = now
+            _persist_journey()
+            tgt_sha_hint = target_stage.source_sha256[:12] if target_stage.source_sha256 else "MISSING"
+            raise ValueError(
+                f"当前工程指纹 ({curr_sha[:12]}) 与 {stage_id} 产物指纹 ({tgt_sha_hint}) 不一致或缺失绑定；请重跑该阶段"
+            )
+
+        if stage_id == "S8":
+            s5 = by_id.get("S5")
+            if not s5 or not s5.source_sha256 or s5.source_sha256 != curr_sha:
+                if s5 is not None:
+                    s5.approval_status = "pending_confirmation"
+                    s5.status = "awaiting_confirmation"
+                    s5.updated_at = now
+                    s5.summary = "工程指纹与 S5 已确认指纹不一致或缺失绑定，需重新确认 S5"
+                    _persist_journey()
+                s5_sha_hint = s5.source_sha256[:12] if (s5 and s5.source_sha256) else "MISSING"
+                raise ValueError(
+                    f"当前工程指纹 ({curr_sha[:12]}) 与 S5 已确认指纹 ({s5_sha_hint}) 不一致；请重跑并确认 S5"
+                )
+            s7 = by_id.get("S7")
+            if s7 is not None and (not s7.source_sha256 or s7.source_sha256 != curr_sha):
+                s7.status = "awaiting_confirmation"
+                s7.updated_at = now
+                s7.summary = "工程指纹与 S7 固件交接产物不一致或缺失绑定，需重新生成 handoff"
+                _persist_journey()
+                s7_sha_hint = s7.source_sha256[:12] if s7.source_sha256 else "MISSING"
+                raise ValueError(
+                    f"当前工程指纹 ({curr_sha[:12]}) 与 S7 产物指纹 ({s7_sha_hint}) 不一致；请重跑 S7 handoff"
+                )
+
+    target_stage.approval_status = "approved"
+    if target_stage.status in ("pending", "awaiting_confirmation"):
+        target_stage.status = "completed"
+    if curr_sha:
+        target_stage.source_sha256 = curr_sha
+    target_stage.updated_at = now
+    if note.strip():
+        target_stage.summary = (
+            f"{target_stage.summary}；用户确认：{note.strip()}"
+            if target_stage.summary
+            else f"用户确认：{note.strip()}"
+        )
+
+    _persist_journey()
+    return asdict(target_stage)
 
 
 def run_wish(
@@ -312,7 +500,7 @@ def run_wish(
     if not prompt.strip() and not spec_json:
         raise ValueError("请至少提供一句自然语言硬件许愿描述 (--prompt) 或 --spec-json")
 
-    dst = Path(out_dir).resolve()
+    dst = ensure_safe_output_dir(out_dir)
     if dst.exists() and any(dst.iterdir()) and not (dst / GATEPILOT_MARKER).is_file() and not force_overwrite:
         raise ValueError(f"目标输出目录 {dst} 非空且非 GatePilot 产物目录，请换新目录或启用 --force-overwrite")
 
@@ -505,16 +693,22 @@ def run_wish(
     )
 
     # 渲染面向非专业人士的白话方案对比 Markdown
+    user_explicit_select = selected_option is not None
+    selection_line = (
+        f"- **当前已拍板方案**：`{eff_selected}`（起步工程模板：`{scaffold_tpl}`）"
+        if user_explicit_select
+        else f"- **系统预填推荐方案（待用户拍板）**：`{eff_selected}`（起步工程模板：`{scaffold_tpl}`；未确认前 S1 处于 `pending_confirmation`）"
+    )
     md_lines: list[str] = [
         f"# {proj_name} — 硬件方案白话对比与选型拍板卡（S0–S2）",
         "",
         f"- **原始许愿**：{spec.prompt}",
         f"- **工程指标锁定**：供电=`{spec.power_mode}` | 无线=`{spec.wireless}` | 交互=`{', '.join(spec.interactions)}` | 焊接技能=`{spec.skill_level}` | 目标尺寸=`{spec.width_mm} x {spec.height_mm} mm` | 外壳固定孔=`{spec.holes.upper()}`",
-        f"- **当前拍板方案**：`{eff_selected}`（起步工程模板：`{scaffold_tpl}`）",
+        selection_line,
         "",
     ]
     if pending_questions:
-        md_lines.append("## 建议向用户核对的 5 项决策问题（若均认可默认则可直接进入 S3 建工程）")
+        md_lines.append("## 建议向用户核对的 5 项决策问题（确认或补充参数后方可拍板进入 S3 建工程）")
         for idx, q in enumerate(pending_questions, 1):
             md_lines.append(f"{idx}. {q}")
         md_lines.append("")
@@ -523,12 +717,15 @@ def run_wish(
         [
             "## 三套方案一目了然对比",
             "",
-            "| 方案 | 适合谁 | 层数 | 预估成本 | 手焊难度 | 核心特点 | 是否选中 |",
+            "| 方案 | 适合谁 | 层数 | 预估成本 | 手焊难度 | 核心特点 | 状态 |",
             "| :--- | :--- | :---: | :---: | :--- | :--- | :---: |",
         ]
     )
     for opt in options_list:
-        mark = "**✅ 已选**" if opt.selected else ("⭐ 推荐" if opt.recommended else "-")
+        if user_explicit_select:
+            mark = "**✅ 用户已拍板**" if opt.selected else ("⭐ 系统推荐" if opt.recommended else "-")
+        else:
+            mark = "⭐ 推荐（待用户拍板）" if opt.selected or opt.recommended else "-"
         cost_str = f"¥{int(opt.estimated_bom_cny[0])}–¥{int(opt.estimated_bom_cny[1])}"
         md_lines.append(
             f"| `{opt.option_id}` {opt.title} | {tpl_map[opt.option_id]['target_audience']} | {opt.board_layers} 层 | {cost_str} | {opt.hand_solder_difficulty} | {opt.tagline} | {mark} |"
@@ -536,7 +733,12 @@ def run_wish(
     md_lines.append("")
 
     for opt in options_list:
-        badge = "（当前选定）" if opt.selected else ("（系统推荐）" if opt.recommended else "")
+        if user_explicit_select and opt.selected:
+            badge = "（用户已拍板）"
+        elif opt.selected or opt.recommended:
+            badge = "（系统推荐-待确认）" if not user_explicit_select else "（系统推荐）"
+        else:
+            badge = ""
         md_lines.extend(
             [
                 f"### {opt.title} {badge}",
@@ -550,9 +752,14 @@ def run_wish(
             ]
         )
 
+    s2_header = (
+        "## S2 预选关键器件与立创可采购预检（已按选定方案过滤）"
+        if user_explicit_select
+        else "## S2 预选关键器件与立创可采购预检（按系统预填推荐方案预估，待用户拍板）"
+    )
     md_lines.extend(
         [
-            "## S2 预选关键器件与立创可采购预检（已按选定方案过滤）",
+            s2_header,
             "",
             "| 类别 | 器件名称 | 立创编号 | 焊接友好度 | 建议分工 | 避坑说明 |",
             "| :--- | :--- | :---: | :---: | :--- | :--- |",
@@ -580,11 +787,24 @@ def run_wish(
             arts = [
                 spec_file.as_posix() if sid == "S0" else (options_file.as_posix() if sid == "S1" else parts_file.as_posix())
             ]
-            sm = f"已生成（选定方案 `{eff_selected}`，预估核心器件参考费用 ¥{est_total:.1f}）" if sid == "S2" else "已完成需求规格与方案对比输出"
+            sm = (
+                f"已生成（选定方案 `{eff_selected}`，预估核心器件参考费用 ¥{est_total:.1f}）"
+                if sid == "S2" and user_explicit_select
+                else (
+                    f"已生成（系统预填方案 `{eff_selected}`，待用户确认；预估核心器件参考费用 ¥{est_total:.1f}）"
+                    if sid == "S2"
+                    else "已完成需求规格与方案对比输出"
+                )
+            )
+            if sid == "S1":
+                ap_status = "approved" if selected_option is not None else "pending_confirmation"
+            else:
+                ap_status = "not_required"
         else:
             st_status = "pending"
             arts = []
             sm = ""
+            ap_status = "not_required"
         stages.append(
             JourneyStage(
                 stage_id=sid,
@@ -594,6 +814,7 @@ def run_wish(
                 updated_at=now if st_status == "completed" else "",
                 artifacts=arts,
                 summary=sm,
+                approval_status=ap_status,
             )
         )
 

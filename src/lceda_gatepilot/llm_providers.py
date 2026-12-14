@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -217,9 +218,10 @@ def _http_post_json(url: str, headers: dict[str, str], payload: dict[str, Any], 
 
 class _HttpFailure(RuntimeError):
     def __init__(self, code: int, body: str) -> None:
-        super().__init__(f"HTTP {code}: {body[:400]}")
+        safe_body = _sanitize_error(body)
+        super().__init__(f"HTTP {code}: {safe_body[:400]}")
         self.code = code
-        self.body = body
+        self.body = safe_body
 
 
 def _classify_http_status(code: int) -> str:
@@ -230,11 +232,25 @@ def _classify_http_status(code: int) -> str:
     return "HTTP_ERROR"
 
 
+_SECRET_PATTERNS = (
+    re.compile(r"(?i)(Bearer\s+)[A-Za-z0-9._~+/=-]{6,}"),
+    re.compile(r"(?i)(x-api-key\s*[:=]\s*)[A-Za-z0-9._-]{6,}"),
+    re.compile(r"(?i)([?&](?:key|api_key|token)=)[^\s&\"']+"),
+    re.compile(r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{12,}"),
+    re.compile(r"\bAIza[0-9A-Za-z_-]{16,}"),
+)
+
+
 def _sanitize_error(msg: str, api_key: str = "") -> str:
-    """脱敏异常信息中可能携带的 API Key 或凭证片段，防止写入 manifest 泄漏。"""
+    """脱敏异常信息与输出文本中可能携带的 API Key / Bearer 凭证片段，防止写入 manifest 或报告泄漏。"""
     cleaned = str(msg or "")
     if api_key and api_key in cleaned:
         cleaned = cleaned.replace(api_key, "***")
+    for pat in _SECRET_PATTERNS:
+        if pat.groups >= 1:
+            cleaned = pat.sub(r"\1***", cleaned)
+        else:
+            cleaned = pat.sub("***", cleaned)
     return cleaned
 
 
@@ -533,7 +549,7 @@ def _call_local_cli(spec: ProviderSpec, system_prompt: str, user_prompt: str) ->
                 returned_model=spec.model,
                 status="OK" if ok else "HTTP_ERROR",
                 raw_text=raw_out,
-                error_message="" if ok else proc.stderr.decode("utf-8", errors="replace")[:500],
+                error_message="" if ok else _sanitize_error(proc.stderr.decode("utf-8", errors="replace"))[:500],
                 latency_ms=int((time.monotonic() - t0) * 1000),
                 sandbox_isolated=True,
             )
@@ -592,7 +608,7 @@ def _call_local_cli(spec: ProviderSpec, system_prompt: str, user_prompt: str) ->
                 returned_model=spec.model,
                 status="OK" if ok else "HTTP_ERROR",
                 raw_text=raw_out,
-                error_message="" if ok else proc.stderr.decode("utf-8", errors="replace")[:500],
+                error_message="" if ok else _sanitize_error(proc.stderr.decode("utf-8", errors="replace"))[:500],
                 latency_ms=int((time.monotonic() - t0) * 1000),
                 sandbox_isolated=True,
             )

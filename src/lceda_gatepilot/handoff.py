@@ -10,8 +10,9 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .autofix import GATEPILOT_MARKER
 from .models import ComponentInfo, ProjectSnapshot
-from .wish import ensure_writable_artifacts, find_writable_journey, update_journey_stage
+from .wish import ensure_safe_output_dir, ensure_writable_artifacts, find_writable_journey, update_journey_stage
 
 
 ALLOWED_TEMPLATES = ("esp-idf", "stm32-hal", "arduino")
@@ -70,6 +71,12 @@ def load_pinmap_profiles() -> list[dict[str, Any]]:
         text = fallback.read_text(encoding="utf-8")
     data = json.loads(text)
     return list(data.get("profiles") or [])
+
+
+def _sanitize_c_comment(raw: Any) -> str:
+    """Escape comment-closing/opening tokens and collapse newlines before embedding inside C /* ... */ comments."""
+    txt = str(raw or "").replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+    return txt.replace("*/", "* /").replace("/*", "/ *").strip()
 
 
 def _sanitize_c_ident(raw: str, prefix: str = "PIN") -> str:
@@ -171,16 +178,17 @@ def _format_c_pin_expr(gpio: str, pad_num: str, template: str) -> str:
         if g.isdigit():
             return f"GPIO_NUM_{g}"
         m = re.search(r"(\d+)$", g)
-        return f"GPIO_NUM_{m.group(1)}" if m else f"GPIO_NUM_NC /* pad {pad_num} */"
+        return f"GPIO_NUM_{m.group(1)}" if m else f"GPIO_NUM_NC /* pad {_sanitize_c_comment(pad_num)} */"
     if template == "stm32-hal":
         m = re.match(r"^P([A-Z])(\d+)$", g.upper())
         if m:
             return f"GPIO_PIN_{m.group(2)} /* GPIO{m.group(1)} */"
-        return f"GPIO_PIN_{g or pad_num}"
+        safe_tok = re.sub(r"[^A-Za-z0-9_]+", "_", g or pad_num).strip("_") or "NC"
+        return f"GPIO_PIN_{safe_tok}"
     # arduino
     if g.isdigit():
         return g
-    return f"\"{g or pad_num}\""
+    return _c_string(g or pad_num)
 
 
 def _analyze_net_passives(
@@ -342,9 +350,9 @@ def _render_bringup_selftest(
     filename = "bringup_selftest.ino" if template == "arduino" else "bringup_selftest.c"
     lines: list[str] = [
         "/*",
-        f" * {snap.project_name.replace('*/', '* /')} - 出厂硬件上电自检骨架程序 (S7)",
-        f" * 绑定主板指纹: {snap.project_tree_sha256} (MCU: {mcu.designator})",
-        f" * 模板类型: {template}",
+        f" * {_sanitize_c_comment(snap.project_name)} - 出厂硬件上电自检骨架程序 (S7)",
+        f" * 绑定主板指纹: {snap.project_tree_sha256} (MCU: {_sanitize_c_comment(mcu.designator)})",
+        f" * 模板类型: {_sanitize_c_comment(template)}",
         " * 使用方法: 与同目录 board_pins.h 一起放入工程源码编译烧录，打开串口监视器查看自检输出。",
         " */",
         "",
@@ -373,7 +381,7 @@ def _render_bringup_selftest(
         lines.append("static void gatepilot_test_inputs_and_adc(void) {")
         for p in btn_pins:
             devices = ", ".join(p.connected_devices) or "按键"
-            comment = f"按键检测: {p.net} (外接 {devices})".replace("*/", "* /")
+            comment = _sanitize_c_comment(f"按键检测: {p.net} (外接 {devices})")
             lines.extend(
                 [
                     f"    /* {comment} */",
@@ -387,9 +395,12 @@ def _render_bringup_selftest(
             if p.divider_info:
                 scale = float(p.divider_info["scale"])
                 source_rail = _c_string(p.divider_info["source_rail"])
+                adc_comment = _sanitize_c_comment(
+                    f"ADC 分压采样子系统: {p.divider_info['r_top']} / {p.divider_info['r_bot']} -> 倍率 {scale:.4f}x"
+                )
                 lines.extend(
                     [
-                        f"    /* ADC 分压采样子系统: {p.divider_info['r_top']} / {p.divider_info['r_bot']} -> 倍率 {scale:.4f}x */",
+                        f"    /* {adc_comment} */",
                         f"    const float {p.macro_name}_SCALE = {scale:.4f}f;",
                         f'    printf("[ADC] {p.macro_name} 实板分压还原系数=%.4f (源电源轨=%s)\\n", {p.macro_name}_SCALE, {source_rail});',
                     ]
@@ -406,7 +417,7 @@ def _render_bringup_selftest(
                 ]
             )
         for p in other_pins[:8]:
-            comment = f"待外设联调引脚: {p.macro_name} ({p.net}) -> {p.c_pin_expr}".replace("*/", "* /")
+            comment = _sanitize_c_comment(f"待外设联调引脚: {p.macro_name} ({p.net}) -> {p.c_pin_expr}")
             lines.append(f"    /* {comment} */")
         lines.extend(
             [
@@ -553,6 +564,7 @@ def generate_handoff(
     macro_prefix: str = "BOARD",
     include_bringup_kit: bool = True,
     journey_path: str | Path | None = None,
+    force_overwrite: bool = False,
 ) -> HandoffResult:
     from .eprj3_parser import parse_eprj3_project
 
@@ -560,13 +572,31 @@ def generate_handoff(
         raise ValueError(f"不支持的固件模板 {template}，可选：{ALLOWED_TEMPLATES}")
 
     proj_path = Path(project_dir).resolve()
-    out_path = Path(out_dir).resolve()
+    out_path = ensure_safe_output_dir(out_dir)
     if out_path == proj_path or out_path.is_relative_to(proj_path) or proj_path.is_relative_to(out_path):
         raise ValueError(f"安全限制：handoff 输出目录 ({out_path}) 不得与原工程目录 ({proj_path}) 重叠或包含")
+    if out_path.exists() and any(out_path.iterdir()) and not (out_path / GATEPILOT_MARKER).is_file() and not force_overwrite:
+        raise ValueError(f"目标输出目录 {out_path} 非空且非 GatePilot 产物目录；请换新目录或启用 --force-overwrite")
 
     jp = find_writable_journey(Path(journey_path) if journey_path else out_path.parent / "project_journey.json", proj_path)
     if snap is None:
         snap = parse_eprj3_project(proj_path)
+    if jp is not None:
+        raw_jp = json.loads(jp.read_text(encoding="utf-8"))
+        s4_row = next((s for s in (raw_jp.get("stages") or []) if s.get("stage_id") == "S4"), None)
+        if s4_row and s4_row.get("source_sha256") and s4_row.get("source_sha256") != snap.project_tree_sha256:
+            update_journey_stage(
+                jp,
+                "S4",
+                "awaiting_confirmation",
+                summary="工程文件自 S4 确认后发生变更，已失效，需重新执行门禁确认",
+                approval_status="pending_confirmation",
+            )
+            raise ValueError(
+                f"当前工程指纹 ({snap.project_tree_sha256[:12]}) 与 S4 已确认指纹 ({str(s4_row['source_sha256'])[:12]}) 不一致；请先重新通过 S4 门禁并确认后再生成交接套件"
+            )
+        elif s4_row and s4_row.get("approval_status") == "pending_confirmation":
+            raise ValueError("S4 门禁处于待重新确认状态 (pending_confirmation)，请先重新通过 S4 门禁并确认后再生成交接套件")
 
     profiles = load_pinmap_profiles()
     mcu, profile = _detect_mcu(snap, mcu_designator=mcu_designator, profiles=profiles)
@@ -637,12 +667,12 @@ def generate_handoff(
     guard_ident = _sanitize_c_ident(f"{snap.project_name}_PINS_H", prefix=macro_prefix)
     h_lines: list[str] = [
         "/*",
-        f" * Auto-generated by LCEDA-GatePilot v{__version__} (template: {template})",
-        f" * Source Project : {snap.project_name.replace('*/', '* /')}",
+        f" * Auto-generated by LCEDA-GatePilot v{__version__} (template: {_sanitize_c_comment(template)})",
+        f" * Source Project : {_sanitize_c_comment(snap.project_name)}",
         f" * Source Tree SHA: {snap.project_tree_sha256}",
         f" * PCB Max Ticket : {snap.max_ticket_pcb}",
-        f" * Target MCU     : {mcu.designator} ({mcu_part})",
-        f" * Matched Profile: {(profile or {}).get('id') or 'GENERIC_PAD_NET'}",
+        f" * Target MCU     : {_sanitize_c_comment(mcu.designator)} ({_sanitize_c_comment(mcu_part)})",
+        f" * Matched Profile: {_sanitize_c_comment((profile or {}).get('id') or 'GENERIC_PAD_NET')}",
         " * Ground Truth   : PCB PAD_NET (never guessed from schematic visual labels alone)",
         " */",
         "",
@@ -673,23 +703,23 @@ def generate_handoff(
     for entry in pin_entries:
         if not entry.macro_name:
             continue
-        comment_parts = [f"Pad {mcu.designator}.{entry.pad_num} -> Net {entry.net}"]
+        comment_parts = [f"Pad {_sanitize_c_comment(mcu.designator)}.{_sanitize_c_comment(entry.pad_num)} -> Net {_sanitize_c_comment(entry.net)}"]
         if entry.pull_ups:
-            comment_parts.append(f"PU:{','.join(entry.pull_ups)}")
+            comment_parts.append(f"PU:{_sanitize_c_comment(','.join(entry.pull_ups))}")
         if entry.pull_downs:
-            comment_parts.append(f"PD:{','.join(entry.pull_downs)}")
+            comment_parts.append(f"PD:{_sanitize_c_comment(','.join(entry.pull_downs))}")
         if entry.series_resistors:
-            comment_parts.append(f"Series:{','.join(entry.series_resistors)}")
+            comment_parts.append(f"Series:{_sanitize_c_comment(','.join(entry.series_resistors))}")
         if entry.divider_info:
             d = entry.divider_info
             comment_parts.append(
-                f"Divider:{d['source_rail']}->{d['r_top']}/{d['r_bot']} (scale={d['scale']})"
+                _sanitize_c_comment(f"Divider:{d['source_rail']}->{d['r_top']}/{d['r_bot']} (scale={d['scale']})")
             )
             extra_macros.append(
-                f"#define {_sanitize_c_ident(entry.net + '_DIV_NUM', prefix=macro_prefix)} {d['scale']}f  /* {d['r_top']} / {d['r_bot']} */"
+                f"#define {_sanitize_c_ident(entry.net + '_DIV_NUM', prefix=macro_prefix)} {d['scale']}f  /* {_sanitize_c_comment(d['r_top'])} / {_sanitize_c_comment(d['r_bot'])} */"
             )
         if entry.notes:
-            comment_parts.extend(entry.notes)
+            comment_parts.extend(_sanitize_c_comment(n) for n in entry.notes)
         h_lines.append(f"#define {entry.macro_name:<32} {entry.c_pin_expr:<16} /* {' | '.join(comment_parts)} */")
 
     if extra_macros:
@@ -699,7 +729,10 @@ def generate_handoff(
     if power_refs:
         h_lines.extend(["", "/* Non-GPIO / Power / Unconnected Pins Reference:"])
         for e in power_refs:
-            h_lines.append(f" *   {mcu.designator}.{e.pad_num}: {e.net} ({e.role}{' - ' + e.notes[0] if e.notes else ''})")
+            note_tail = f" - {_sanitize_c_comment(e.notes[0])}" if e.notes else ""
+            h_lines.append(
+                f" *   {_sanitize_c_comment(mcu.designator)}.{_sanitize_c_comment(e.pad_num)}: {_sanitize_c_comment(e.net)} ({_sanitize_c_comment(e.role)}{note_tail})"
+            )
         h_lines.append(" */")
 
     h_lines.extend(
@@ -779,6 +812,7 @@ def generate_handoff(
         md_lines.extend(["## 暂不焊接清单（DNP / 留空占位）", ""])
         md_lines.extend(_comp_table(dnp_list))
 
+    marker_file = out_path / GATEPILOT_MARKER
     header_file = out_path / "board_pins.h"
     checklist_file = out_path / "soldering_checklist.md"
     manifest_file = out_path / "handoff_manifest.json"
@@ -786,8 +820,9 @@ def generate_handoff(
     if include_bringup_kit:
         st_name, st_code = _render_bringup_selftest(snap, mcu, template, pin_entries)
         kit_files = (out_path / st_name, out_path / "troubleshooting_guide.md")
-    ensure_writable_artifacts(header_file, checklist_file, manifest_file, *kit_files)
+    ensure_writable_artifacts(marker_file, header_file, checklist_file, manifest_file, *kit_files)
     out_path.mkdir(parents=True, exist_ok=True)
+    marker_file.write_text("LCEDA-GatePilot workspace\n", encoding="utf-8")
 
     header_file.write_text("\n".join(h_lines), encoding="utf-8")
     checklist_file.write_text("\n".join(md_lines), encoding="utf-8")
@@ -837,12 +872,24 @@ def generate_handoff(
         if troubleshooting_path_str:
             assembly_artifacts.append(troubleshooting_path_str)
         update_journey_stage(
-            jp, "S7", "completed", artifacts=firmware_artifacts,
+            jp,
+            "S7",
+            "completed",
+            artifacts=firmware_artifacts,
             summary="已生成零漂移头文件与自检骨架" if include_bringup_kit else "已生成零漂移头文件",
+            approval_status="not_required",
+            source_sha256=snap.project_tree_sha256,
         )
         update_journey_stage(
-            jp, "S8", "completed", artifacts=assembly_artifacts,
-            summary="已生成 100% 器件分步焊接表与排查指南" if include_bringup_kit else "已生成 100% 器件分步焊接表",
+            jp,
+            "S8",
+            "completed",
+            artifacts=assembly_artifacts,
+            summary="已生成 100% 器件分步焊接表与排查指南（待用户完成阶段通电前万用表防短路确认）"
+            if include_bringup_kit
+            else "已生成 100% 器件分步焊接表（待用户完成阶段通电前万用表防短路确认）",
+            approval_status="pending_confirmation",
+            source_sha256=snap.project_tree_sha256,
         )
 
     return res

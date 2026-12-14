@@ -171,3 +171,26 @@ S4 由人工布线与门禁结论决定，不做自动回写；命令写入的 `
   3. 五分支故障决策树：A 上电发烫/冒烟 → B 稳压轨无输出 → C 不认串口/烧录失败 → D 外设无响应 → E 外壳合不拢（核对 `enclosure.scad` 中 `pcb_t`）；
   4. 整机总装验收清单。
 - **状态回写**：生成后将 S7（头文件/自检）与 S8（焊接表/排错指南）一并标记为 `completed`。
+
+---
+
+## 8. M7 扩展：官方 CLI 深度集成与导出后独立校验闭环
+
+吸收 `easyeda/easyeda-cli-skill` 与 `daishuge/pcb-skill` 的实证工程规范，在不引入任何第三方运行时依赖的前提下补齐制造包独立校验与网表断言：
+
+### 8.1 `eda_bridge.py` 增强（对齐 `v4.1.126` 实测 CLI）
+- **多渠道探测** `EdaBridge.detect_installations()`：扫描环境变量（`LCEDA_PRO_PATH` / `EASYEDA_PRO_PATH`）、`PATH`、跨平台默认安装目录（Windows/macOS/Linux）与 Windows 注册表 Uninstall 项；明确区分四级版本门槛：`>=4.1.70` CLI、`>=4.1.83` Source API、`>=4.1.106` `waitForPersistReady`、`>=4.1.118` `waitForAllDocsConsistent`。检测到国内版（`lceda-pro`）与国际版（`easyeda-pro`）并存时置 `ambiguous=True`、`ready_for_write=False` 并严格警告禁止跨版本混用。
+- **CLI 参数对齐、增量 JSON 解析与渐进查询**：`run_raw()` 跳过前置非 JSON 日志并取顶层最终 envelope；`query_doc()` 禁止裸跑完整命名空间（除非 `allow_full=True`），支持 `--method-name` 渐进下钻；`SessionContext.invoke()` 在脚本长度 `> 4000` 字符时自动落盘临时 `.js` 走 `--code-file`，当 CLI 返回 `ok=False` 时强制抛 `EdaBridgeError` 防静默吞错。
+- **增强型 `gatepilot doctor`**：复用单次探测结果，同步输出 `detection`、`ready_for_write`、`mode`（`mode query`）及已连接时的 `sessions`（`session list`），客户端缺失或低于 `4.1.70` 返回退出码 `3`。
+
+### 8.2 `gerber_verify.py` & `jlc_rules.py`：独立制造包校验（`gatepilot verify-gerber`）
+- **ZIP/目录安全与图层齐全性**：跳过 `__MACOSX`/`._`/非制造辅助文本，防 ZIP 炸弹与路径穿越，重复关键层（`GTL`/`GBL`/`GTS`/`GBS`/`GKO`）或空铜层直接判 `BLOCK`。
+- **Excellon 钻孔子集去重与坐标解析**：`parse_excellon_text()` 兼容 `METRIC`/`INCH`、`LZ`（右侧补零）/ `TZ`（左侧补零）、`M95`/`T..C` 与显式小数点坐标，`G85` 槽孔按 1 个特征计数（无向端点核对），遇 `G91`/未定义刀具/铣削模式/`%FS` 超出范围按 `INCOMPLETE` 阻断；`build_drill_census()` 基于空间网格执行严格 `1-to-1` 匹配并区分 `equal_file_pairs` 与 `subset_proofs`（如 `Via ⊂ PTH`）。
+- **偏心孔位与跨工程对齐**：`PadInfo` 新增 `hole_x_mm` / `hole_y_mm`（按 V3 `padOffsetX`/`padOffsetY` 刚体变换），结合板框原点偏移量执行 `.eprj3` ↔ Gerber 镀孔坐标对齐核验（`RECONCILE_DRILL_COORDS`）。
+- **Ucamco §6.5 板框与免费券政策集中化 (`jlc_rules.py`)**：`parse_gerber_outline()` 输出中心线公称尺寸（`nominal_width_mm`/`nominal_height_mm`）、外扩墨迹尺寸（`ink_outer_width_mm`/`ink_outer_height_mm`）、多子路径 `D02` 闭合检测与 `G02`/`G03` 圆弧极值；免费打样规则统一收口到 `jlc_rules.py`（政策快照 `JLC-CN-2026-12`，`fact_grade = ESTIMATE`）。
+- **BOM/CPL 与诚实盲区**：严格解码 `utf-16`/`utf-8-sig`/`gb18030`（拒静默替换乱码），支持 `R1-R4` 范围展开，输出结构化 `fact_grades` 与 `blind_spots`。
+
+### 8.3 `netlist_assert.py`、对抗审图与 `JourneyStage` 人类闸门增强
+- `run_netlist_assertions()`：严格校验断言 JSON 模式；按精准/大小写不敏感网络名优先匹配后再做 `REF.PIN` 拆分（兼容 `3.3V` 等含点网络名，支持 `net:`/`pad:` 前缀）；`must_not_connect` 遇未解析/空/自比对网络直接失败不放行，检查多焊盘网络冲突与重复位号；`reconcile_sch_pcb()` 合并多子单元元件并同步核对 `supplier_part`/`manufacturer_part`/`value`/`dnp`；空断言或解析报错/冲突时按 `INCOMPLETE` 拦截。
+- `reviewer.py`：用 `<<<UNTRUSTED_HARDWARE_DOSSIER_BEGIN>>>` 隔离卷宗防提示词注入；非法 `verdict`/`severity` 记 `SCHEMA_ERROR`；`PASS` + 实证 `P0` 自动降级 `BLOCK`；多模型并发时若退化为单有效模型则禁止给出无保留 `PASS`，全幻觉响应无法单边 `BLOCK`；`arbitrate_findings()` 保留每家在 `(category, target)` 上的最高严重度并保留完整 `.PIN`/含点网名；`run_vendor_benchmark()` 强制 `--attempts >= 1`、非空 `expected.json` 与仓库级 `git_commit`/`git_dirty`。
+- `wish.py` & `cli.py`：`JourneyStage` 新增向后兼容字段 `approval_status`（`not_required | pending_confirmation | approved`）与 `source_sha256`，并通过 `gatepilot journey status|confirm` 显式追踪人类拍板。

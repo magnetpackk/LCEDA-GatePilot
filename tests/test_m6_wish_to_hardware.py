@@ -255,8 +255,7 @@ def test_generators_reject_output_file_linked_to_other_data(
         args.extend(["--prompt", PROMPT])
     else:
         args.append(str(S31))
-    if command != "handoff":
-        args.append("--force-overwrite")
+    args.append("--force-overwrite")
     assert cli_main(args) == 3
     assert "链接" in json.loads(capsys.readouterr().out)["error"]
     assert original.read_bytes() == b"original data"

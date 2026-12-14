@@ -68,6 +68,9 @@ class PadInfo:
     hole_width_mm: float | None = None
     hole_height_mm: float | None = None
     hole_type: str | None = None
+    hole_x_mm: float | None = None
+    hole_y_mm: float | None = None
+    hole_angle_deg: float | None = None
     top_solder_exp_mm: float | None = None
     bottom_solder_exp_mm: float | None = None
     source_file: str = ""
@@ -150,7 +153,7 @@ class RegionInfo:
 @dataclass
 class HoleInfo:
     hole_id: str
-    kind: str  # NPTH_PAD | NPTH_SLOT | OUTLINE_CUTOUT
+    kind: str  # NPTH_PAD | NPTH_SLOT | OUTLINE_CUTOUT | NPTH_LOCATOR
     x_mm: float
     y_mm: float
     width_mm: float
@@ -249,6 +252,7 @@ class ProjectSnapshot:
     pours: list[PourInfo] = field(default_factory=list)
     regions: list[RegionInfo] = field(default_factory=list)
     holes: list[HoleInfo] = field(default_factory=list)
+    board_pads: list[PadInfo] = field(default_factory=list)
     silk_items: list[SilkItem] = field(default_factory=list)
     nets: dict[str, list[str]] = field(default_factory=dict)
     sch_components: list[SchematicComponentSummary] = field(default_factory=list)
