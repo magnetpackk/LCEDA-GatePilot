@@ -57,4 +57,4 @@
 | 电池接口 | 2.54mm 1*2P 锂电池供电插座 | `C36717` | `EASY_HAND` | 新手可直接使用普通电烙铁轻松手焊 | 插电池前务必先用万用表确认红黑线正负极，防止反接烧毁 LDO！ |
 
 - **下一步命令（S3 生成可打开的 `.eprj3` 嘉立创起步工程）**：
-  `gatepilot scaffold --spec C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/design_spec.json --out-dir C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3`
+  `gatepilot scaffold --spec examples/wish_demo/design_spec.json --out-dir examples/wish_demo/stage_s3`

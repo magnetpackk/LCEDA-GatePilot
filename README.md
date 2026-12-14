@@ -4,7 +4,7 @@
 
 **LCEDA-GatePilot** 是一款直接面向**嘉立创 EDA 专业版 CLI（`lceda-pro`，已实测 `JLCEDA Pro 4.1.126.e878aa07`，最低兼容 `>= v4.1.70`）**与 **`.eprj3` 文件夹化 V3 工程**的硬件开发闭环 Agent 工具链。它聚焦打样前后的“最后一公里”，将确定性几何质检、隔离副本闭环改版、多厂商大模型交叉审图与零漂移软硬协同交付串联成一条可复现、可审计、跨 AI 宿主的自动化工作流。
 
-> **双模式**：工具现已同时支持 **「已有工程一键投板质检」**（`M1–M5`：`validate → check → fix → review → handoff`）与 **「小白一句话许愿，从零做到成品外壳交付」**（`M6`：`wish → scaffold → … → bom-pack → enclosure → handoff`，覆盖 S0–S8 九阶段并在关键节点设置人机确认闸门）。
+> **双模式 + 全流程独立校验**：工具现已同时支持 **「已有工程一键投板质检与独立制造包核验」**（`M1–M5 + M7`：`validate → check → fix → assert-netlist → review → verify-gerber → handoff`）与 **「小白一句话许愿，从零做到成品外壳交付」**（`M6 + M7`：`wish → scaffold → … → verify-gerber → bom-pack → enclosure → handoff`，覆盖 S0–S8 九阶段并在关键节点设置人机确认闸门）。
 
 ---
 
@@ -16,23 +16,26 @@
 4. **零漂移软硬协同交付**：以 PCB `PAD_NET` 为唯一真值并交叉核对原理图，自动识别无源上下拉与电阻分压网络（例如 `200k/100k -> 3.0x`），输出带工程 SHA-256 指纹的可编译 `.h` 头文件（`esp-idf` / `stm32-hal` / `arduino`）与 **100% 器件位号覆盖**的分阶段焊接核对清单。
 5. **非专业用户从零造物（M6）**：把“我想做一个桌面语音小助手”这样的一句话，依次落地为白话三方案对比卡、立创可采购器件预选、通过 `lceda-pro format validate` 的参数化 `.eprj3` 起步工程、带防弹飞备件的立创 BOM 与打样参数卡、贴合真实板框的 OpenSCAD 3D 外壳，以及上电自检固件与万用表排错指南，并用 `project_journey.json` 记录 S0–S8 每一步的状态与产物。
 
+6. **独立制造包核验与官方 CLI 自发现闭环（M7）**：吸收 [`easyeda/easyeda-cli-skill`](https://github.com/easyeda/easyeda-cli-skill) 与 [`daishuge/pcb-skill`](https://github.com/daishuge/pcb-skill) 的最佳实践——新增多环境探测/运行模式检查/Source API 等待屏障、`gatepilot assert-netlist` 正反网表断言（空断言集按 `INCOMPLETE` 拦截）与 `gatepilot verify-gerber`（不依赖 EDA 自身报告，独立解析 RS-274X 与 Excellon，实测证明 `Via ⊂ PTH` 钻孔子集去重并交叉核对 `.eprj3` 尺寸、层数、BOM/CPL 及嘉立创免费打样券合规红线，附诚实 `blind_spots` 声明）。
+
 ---
 
 ## 二、总体架构
 
 ```text
-.eprj3 / .esch2 / .epcb2 ──▶ [M1: eprj3_parser + eda_bridge (lceda-pro CLI)]
+.eprj3 / .esch2 / .epcb2 ──▶ [M1: eprj3_parser + eda_bridge (lceda-pro CLI / 自发现 / 等待屏障)]
                                         │
                                         ▼ (ProjectSnapshot JSON)
                              [M2: dfm_engine (G1~G5) + autofix 隔离写回 + RegressionDiff]
                                         │
-                    ┌───────────────────┴───────────────────┐
-                    ▼                                       ▼
-      [M3: 多模型并发评审 & 仲裁]                [M4: MCU .h 头文件 & 100% 分步焊接表]
-      (19 家内置预设 / 本地 CLI 隔离沙箱)                    │
-                    │                                       │
-                    ▼                                       ▼
-          benchmarks/runs/<run_id>/             examples/case03_handoff/
+                    ┌───────────────────┼───────────────────┐
+                    ▼                   ▼                   ▼
+      [M3: 单轮只读对抗审图]   [M7: assert-netlist]  [M4: MCU .h & 分步焊接表]
+      (+ unverified_risks)    (& SCH/PCB 对账)              │
+                    │                   │                   │
+                    ▼                   ▼                   ▼
+          benchmarks/runs/     [M7: verify-gerber]  examples/case03_handoff/
+                               (独立 Gerber/钻孔子集去重/BOM-CPL)
 ```
 
 M6 许愿式全链路在上述门禁内核前后各接一段（S0–S3 生成工程、S5–S8 交付成品）：
@@ -58,7 +61,7 @@ M6 许愿式全链路在上述门禁内核前后各接一段（S0–S3 生成工
 
 ## 三、目标验收表（Milestone & Acceptance Matrix）
 
-> 注：研发里程碑编号为 `M1–M5`，扩展 DFM 门禁规则编号为 `G1–G5`。
+> 注：研发里程碑编号为 `M1–M7`，扩展 DFM 门禁规则编号为 `G1–G5`。Python 运行时坚持**零第三方包依赖**（`pyproject.toml` `dependencies = []`），仅依赖本机已安装的嘉立创 EDA 桌面客户端执行原生校验。
 
 | 里程碑 | 核心模块 | 量化验收标准 | 当前进度 |
 | :---: | :--- | :--- | :---: |
@@ -68,14 +71,15 @@ M6 许愿式全链路在上述门禁内核前后各接一段（S0–S3 生成工
 | **M4** | **软硬协同引脚头文件与分步焊接表生成** | 以 PCB `PAD_NET` 为真值交叉核对原理图，识别上下拉/分压比，输出可编译 `.h` 与 100% 器件位号分步焊接清单 | **已完成**（`test_m4` 3/3 通过，实板 15 GPIO + 46/46 器件 100% 覆盖） |
 | **M5** | **通用 `SKILL.md` 与 ≥3 个可运行测试案例** | 提供跨宿主 Agent `SKILL.md`、完整端到端 `pytest` 单测与 3 个全部通过 `lceda-pro format validate` 的 `.eprj3` 案例 | **已完成**（3 案例 0 格式错误 + `SKILL.md` + `test_m5` 端到端验证） |
 | **M6** | **许愿式 S0–S8 全链路引擎（`wish` + `scaffold` + `bom-pack` + `enclosure` + 自检排错套件）** | 一句话需求 → 白话三方案对比与器件预选 → 通过 `format validate` 的参数化 `.eprj3` 起步工程 → 带防弹飞备件的立创 BOM 与打样参数卡 → 贴合真实板框的 OpenSCAD 外壳 → 上电自检固件与万用表排错指南，全程以 `project_journey.json` 追踪并设人机确认闸门 | **已完成**（4 组示例产物已落盘：`wish_demo` S3 工程 `format validate` 0 errors 并 4 角 M2 孔全部放置；case03 采购包 46 器件聚合 25 行 BOM；36 点真实轮廓外壳；自检固件 + 排错指南） |
+| **M7** | **独立制造包核验、正反网表断言与官方 CLI 深度集成（吸收 `easyeda-cli-skill` + `pcb-skill`）** | 1) `eda_bridge` 多安装探测/双版本告警/`mode query`/`--code-file`/四级版本与等待屏障（`4.1.70`/`4.1.83`/`4.1.106`/`4.1.118`）；2) `verify-gerber` 独立 RS-274X + Excellon（`LZ`/`TZ`、`G85` 槽孔全几何）解析、`Via ⊂ PTH` 严格子集去重、Ucamco §6.5 板框公称尺寸、免费券红线（`jlc_rules`）与双向 1-to-1 孔位/孔径/槽型匹配（默认位置容差 `0.15 mm`、孔径容差下限 `0.05 mm`）；3) `assert-netlist` 正反/悬空断言与多子单元 SCH/PCB 对账；4) 单轮只读对抗评审（`unverified_risks` 隔离、`PASS+P0` 修正与法定人数保护） | **已完成**（默认公开测试套 `72 passed, 1 skipped`，含 `tests/fixtures/m7` 自含夹具与 [`examples/m7_verification/`](examples/m7_verification/) 三组实跑输出；开启 `LCEDA_TEST_REAL_ZC_DIR` 对 2 层参考板实测全量 `73 passed`：`Via 173 ⊂ PTH 225`、去重 `232` 孔、PTH `225/225` 与 NPTH `7/7` 双向 1-to-1 匹配、`extra=0`；并经 8 轮三模型独立代码审查全票 `PASS`） |
 
-> 注：`M6` 是在 `M1–M5` 基础上新增的许愿式全链路扩展里程碑，其内部九个阶段编号为 `S0–S8`。
+> 注：`M6` 是在 `M1–M5` 基础上新增的许愿式全链路扩展里程碑，其内部九个阶段编号为 `S0–S8`；`M7` 吸收社区优秀实战经验补齐「设计—门禁—导出后独立核验—交付」闭环。
 
 ---
 
 ## 四、快速安装与实操演示
 
-> 环境要求：Python `>= 3.10`、嘉立创 EDA 专业版桌面客户端 `>= v4.1.70`（已验证 `JLCEDA Pro 4.1.126.e878aa07`）。
+> 环境要求：Python `>= 3.10`（纯标准库 **零第三方运行时依赖**，`pip install -e ".[dev]"` 仅安装开发测试工具 `pytest`/`Pillow`）、外部桌面客户端嘉立创 EDA 专业版 `>= v4.1.70`（已验证 `JLCEDA Pro 4.1.126.e878aa07`）。
 
 ```bash
 git clone https://github.com/magnetpackk/LCEDA-GatePilot.git
@@ -85,7 +89,7 @@ python -m venv .venv
 # Linux / macOS: source .venv/bin/activate
 pip install -e ".[dev]"
 
-# 运行全量自动化单元测试（涵盖 M1–M5 及真实工程 CLI 校验）
+# 运行全量自动化单元测试（涵盖 M1–M7；默认公开套无需任何本机私有路径，实测 72 passed, 1 skipped，唯一跳过项为需要外部参考板环境变量 LCEDA_TEST_REAL_ZC_DIR 的可选用例）
 pytest -v
 
 # 探测本机嘉立创 EDA CLI 桥接与可用模型厂商
@@ -103,7 +107,7 @@ gatepilot vendors
 | :--- | :--- | :---: | :--- | :--- |
 | [`cases/case01_typec_ldo_power`](cases/case01_typec_ldo_power) | 2 层电源与 3.0V LDO 基准子板（13 器件、297 走线、7 网络，`R3.1->VSYS` 使能） | `OK` (`0 errors`) | `CONDITIONAL_PASS`（`BLOCK=0`, `G2–G5=PASS`, `G1` 11 项封装告警） | `0 BLOCK` 放行基线案例（[`expected.json`](cases/case01_typec_ldo_power/expected.json)） |
 | [`cases/case02_buggy_mcu_benchmark`](cases/case02_buggy_mcu_benchmark) | 精准注入 G1–G5 五类缺陷的多层 MCU 评测板 | `OK` (`0 errors`) | `BLOCK`（`BLOCK=3, WARN=19`，G1–G5 全检出） | 配合 [`bom_map.json`](cases/case02_buggy_mcu_benchmark/bom_map.json) 运行 `gatepilot fix` 后 `G5` 由 `CONDITIONAL_PASS` 修复为 **`PASS`**，`G1` 警告由 `18 -> 13`，副本仍通过 `format validate` |
-| [`cases/case03_s31_voice_carrier_4layer`](cases/case03_s31_voice_carrier_4layer) | 真实 4 层 ESP32-S31 语音终端扩展底板（46 器件、173 过孔、934 走线、33 网络） | `OK` (`0 errors`) | `CONDITIONAL_PASS`（`BLOCK=0`, `G2–G5=PASS`） | 完整复现 15 个 GPIO 头文件（[`examples/case03_handoff/board_pins.h`](examples/case03_handoff/board_pins.h)）与 46/46 器件分步焊接表（[`examples/case03_handoff/soldering_checklist.md`](examples/case03_handoff/soldering_checklist.md)） |
+| [`cases/case03_s31_voice_carrier_4layer`](cases/case03_s31_voice_carrier_4layer) | 真实 ESP32-S31 语音终端扩展底板（目录名沿用 `_4layer`，当前工程内电层 `use=false`、实测活跃铜层为 2 层；46 器件、173 过孔、934 走线、33 网络） | `OK` (`0 errors`) | `CONDITIONAL_PASS`（`BLOCK=0`, `G2–G5=PASS`） | 完整复现 15 个 GPIO 头文件（[`examples/case03_handoff/board_pins.h`](examples/case03_handoff/board_pins.h)）与 46/46 器件分步焊接表（[`examples/case03_handoff/soldering_checklist.md`](examples/case03_handoff/soldering_checklist.md)） |
 
 一键复现三组案例：
 
@@ -121,8 +125,17 @@ gatepilot check cases/case03_s31_voice_carrier_4layer
 # 3. 对 case02 执行安全隔离副本闭环修复与回归对比
 gatepilot fix cases/case02_buggy_mcu_benchmark --out-dir ./tmp_case02_fixed --bom-map cases/case02_buggy_mcu_benchmark/bom_map.json
 
-# 4. 对真实 4 层板 case03 生成可编译 C 引脚头文件与 100% BOM 分步焊接清单
+# 4. 对扩展底板 case03 生成可编译 C 引脚头文件与 100% BOM 分步焊接清单
 gatepilot handoff cases/case03_s31_voice_carrier_4layer --out-dir ./tmp_case03_handoff --mcu U1 --template esp-idf --prefix ZC
+
+# 5. 正反网表断言 + SCH/PCB 对账（含防短路反例与防空断言门禁）
+gatepilot assert-netlist cases/case01_typec_ldo_power --assertions cases/case01_typec_ldo_power/netlist_assertions.json
+gatepilot assert-netlist cases/case03_s31_voice_carrier_4layer --assertions cases/case03_s31_voice_carrier_4layer/netlist_assertions.json
+
+# 6. 独立于 EDA 校验导出的 Gerber ZIP、钻孔子集去重与 BOM/CPL（使用仓内公开夹具可直接复现，见 examples/m7_verification/）
+gatepilot verify-gerber tests/fixtures/m7/clean_2l_case01.zip --project cases/case01_typec_ldo_power --bom tests/fixtures/m7/clean_2l_case01_bom.csv
+# 或指定您从 EDA 导出的 Gerber ZIP：
+# gatepilot verify-gerber path/to/Gerber.zip --project cases/case03_s31_voice_carrier_4layer --bom path/to/BOM.csv
 ```
 
 ---
@@ -135,7 +148,7 @@ gatepilot handoff cases/case03_s31_voice_carrier_4layer --out-dir ./tmp_case03_h
 
 使用同一工具版本（`LCEDA-GatePilot v0.1.0` + `JLCEDA Pro 4.1.126.e878aa07`）与同一份逐字节锁定的工程卷宗 `dossier.md`（全部开启 `--blind` 隐去确定性 DFM 结论，并对 `case02` 收紧为严格 `["BLOCK"]`），在隔离沙箱中实测 Anthropic、Google、OpenAI、DeepSeek 官方、OpenCode Go（仅 `deepseek-v4.1-flash` 与免费模型）及 Devin 免费 `SWE` 家族。**全部失败与超时均忠实计入分母，历史档完整留存**：
 
-| Vendor ID | 底层模型 / 渠道 | 实测批次 | 完成与均值耗时 | 幻觉率 | `expected.json` 命中 | 盲评表现 |
+| Vendor ID | 底层模型 / 渠道 | 实测批次 | 完成与均值耗时 | 虚构目标检出数 | `expected.json` 命中 | 盲评表现 |
 | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
 | `deepseek_v4_chat` | `deepseek-chat`（DeepSeek 官方） | [`v0_1_2`](benchmarks/runs/v0_1_2_free_and_deepseek/summary.json) | 3/3，**`8.7s`** | **0** | **3/3 (`PASS`)** | 极速准确放行 `case01`/`case03` 并盲评拦截 `case02` (`BLOCK`) |
 | `codex_sol` | `gpt-6.2-sol`（OpenAI / Codex） | [`v0_1_2`](benchmarks/runs/v0_1_2_free_and_deepseek/summary.json) | 3/3，`61.0s` | **0** | **3/3 (`PASS`)** | 精确输出 `PASS` / `BLOCK` / `BLOCK`，独立抓出 `case03` `J_LCD` 封装冲突 |
@@ -196,25 +209,31 @@ gatepilot bench \
 ### 3. 许愿式造物 CLI 演示脚本
 
 ```bash
-# S0–S2：一句话许愿 → 需求规格、三方案白话对比卡、器件预选与 S0–S8 状态机
-#        （先不带 --select 查看推荐方案，用户拍板后再带 --select 重跑）
+# S0–S2：一句话许愿（先不带 --select 输出对比表；用户确认后带 --select 重跑锁定 S1）
 gatepilot wish \
   --prompt "我想做一个桌面语音提醒小助手，支持锂电池和Type-C双供电、Wi-Fi联网、按键操作、新手可手焊，尺寸54x82mm并带M2安装孔" \
-  --name WishVoiceDemo --select economy --out-dir ./tmp_wish
+  --name WishVoiceDemo --out-dir ./tmp_wish
+gatepilot wish --spec-json ./tmp_wish/design_spec.json --select economy --out-dir ./tmp_wish
 
 # S3：生成参数化且通过 lceda-pro format validate 的 .eprj3 起步工程（自动回写 S3）
 gatepilot scaffold --spec ./tmp_wish/design_spec.json --out-dir ./tmp_wish/stage_s3
 
-# S4：在嘉立创 EDA 打开 ./tmp_wish/stage_s3/project 完善原理图/布线/铺铜并保存后，执行投板门禁
+# S4：在嘉立创 EDA 打开 ./tmp_wish/stage_s3/project 完善原理图/布线/铺铜并保存后，执行投板门禁、正反网表断言并签核 S4 指纹
 gatepilot validate ./tmp_wish/stage_s3/project
 gatepilot check ./tmp_wish/stage_s3/project
+gatepilot assert-netlist ./tmp_wish/stage_s3/project --assertions path/to/netlist_assertions.json
+gatepilot journey confirm --journey ./tmp_wish/project_journey.json --stage S4 --project ./tmp_wish/stage_s3/project --note "门禁全通过"
 
-# S5–S8：输出目录放在工作区直接子目录下，会自动回写 project_journey.json 的 S5 / S6 / S7 / S8
+# S5–S8：先对导出 Gerber ZIP 做独立核验，再生成采购包/外壳/交接套件并由人工逐步 confirm
+gatepilot verify-gerber path/to/Gerber.zip --project ./tmp_wish/stage_s3/project --bom path/to/BOM.csv
 gatepilot bom-pack  ./tmp_wish/stage_s3/project --out-dir ./tmp_wish/stage_s5_bom --boards 2 --spare-mode beginner
+gatepilot journey confirm --journey ./tmp_wish/project_journey.json --stage S5 --project ./tmp_wish/stage_s3/project --note "BOM与打样参数已核"
 gatepilot enclosure ./tmp_wish/stage_s3/project --out-dir ./tmp_wish/stage_s6_enclosure --wall 2.0 --clearance 0.25
 gatepilot handoff   ./tmp_wish/stage_s3/project --out-dir ./tmp_wish/stage_s7_handoff --template esp-idf
+# 用户实测电源轨对 GND 无短路后确认 S8：
+gatepilot journey confirm --journey ./tmp_wish/project_journey.json --stage S8 --project ./tmp_wish/stage_s3/project --note "通电前测阻正常"
 
-# 对真实 4 层板 case03 复现 S5–S8 示例产物
+# 对扩展底板 case03 复现 S5–S8 示例产物
 gatepilot bom-pack  cases/case03_s31_voice_carrier_4layer --out-dir ./tmp_case03_bom
 gatepilot enclosure cases/case03_s31_voice_carrier_4layer --out-dir ./tmp_case03_enclosure
 gatepilot handoff   cases/case03_s31_voice_carrier_4layer --out-dir ./tmp_case03_handoff --mcu U1 --template esp-idf --prefix ZC
@@ -233,14 +252,18 @@ gatepilot handoff   cases/case03_s31_voice_carrier_4layer --out-dir ./tmp_case03
 | `lceda-gatepilot` | [`SKILL.md`](SKILL.md)（与 [`skills/lceda-gatepilot/SKILL.md`](skills/lceda-gatepilot/SKILL.md) 内容同步） | 全部子命令速查 + **双入口路由**：入口 A 已有 `.eprj3` 工程投板门禁与交付（S4–S8）；入口 B 从零许愿造物时转交下一技能 |
 | `lceda-wish-to-hardware` | [`skills/lceda-wish-to-hardware/SKILL.md`](skills/lceda-wish-to-hardware/SKILL.md) | S0–S8 许愿式全链路：5 项大白话提问清单、S1/S4/S5/S8 人机闸门、`project_journey.json` 状态机追踪与完整命令链 |
 
-接入方式：将 `skills/` 下两个目录整体复制或软链接到宿主 Agent 的技能目录（例如项目级 `.claude/skills/`、`.agents/skills/` 等，以各宿主文档为准）即可，Agent 会依据 frontmatter 的 `description` 自动选择技能。
+接入方式：完整跨宿主安装脚本与四技能协同说明见 [`skills/README.md`](skills/README.md)；将 `skills/` 下两个目录整体复制或软链接到宿主 Agent 的技能目录（例如全局 `~/.agents/skills/`、项目级 `.claude/skills/` 等）即可，Agent 会依据 frontmatter 的 `description` 自动选择技能。
+
+> 参赛提交核对清单、可直接粘贴的提交表单文本与评审材料索引请参阅 [`docs/competition_submission.md`](docs/competition_submission.md)。
 
 ---
 
 ## 九、已知能力边界
 
-- 依赖本机 `lceda-pro` CLI 进行 `.eprj3`/`.esch2`/`.epcb2` 原生格式校验；当前嘉立创 EDA CLI 不直接提供 SPICE 仿真、高速 SI/PI 电磁场求解与热仿真，本工具对电源压降、退耦电容距离与 Strapping 的提示定位为“基于实板网表与拓扑上下文的 AI 辅助工程风险预警”。
+- 依赖本机 `lceda-pro` CLI 对工程目录下的 `.esch2`/`.epcb2`/`.epan2` 执行原生格式校验（遇到同时触发 `BLOCK` 与 `INCOMPLETE` 时优先返回 `1 BLOCK`）；当前嘉立创 EDA CLI 不直接提供 SPICE 仿真、高速 SI/PI 电磁场求解与热仿真，本工具对电源压降、退耦电容距离与 Strapping 的提示定位为“基于实板网表与拓扑上下文的 AI 辅助工程风险预警”。
 - 对需挪动铜皮走线/过孔/NPTH 钻孔位置的阻断项（`G2` 过孔至阻焊间距 `<0.08mm`、`G3` 铜线侵入 RF 禁止区、`G4` NPTH 孔边破铜），`autofix` 刻意拒绝静默改铜，坚持交由工程师在编辑器内人工确认后再重新签核。
-- `M6` 的 `scaffold` 基于两套内置基座模板（`usb_ldo` / `esp32_carrier`）参数化重写板框与安装孔，并不会根据需求自动绘制原理图或自动布线；S4 的原理图完善、布局布线与铺铜仍需用户在嘉立创 EDA 中完成。`wish` 的器件预选来自内置 `wish_catalog.json` 精选库，`enclosure` 的拾音孔/侧按键/接口识别基于位号与封装关键字启发式，打印前请先用 OpenSCAD 预览核对。
+- `M6` 的 `scaffold` 基于两套内置基座模板（`usb_ldo` / `esp32_carrier`）参数化重写板框与安装孔，并不会根据需求自动绘制原理图或自动布线；S4 的原理图完善、布局布线与铺铜仍需用户在嘉立创 EDA 中完成。`wish` 的器件预选来自内置 `wish_catalog.json` 精选库，`bom-pack` 输出的 11 列 `lcsc_bom.csv` 为兼容既有 M6 自动化测试保持固定表头（`--boards > 1` 时其“单板用量”列实际为总需求基础量 `base_qty`，单板量请查看 `shopping_list.md`“单板”列）；`enclosure` 的拾音孔/侧按键/接口识别基于位号与封装关键字启发式，打印前请先用 OpenSCAD 预览核对。
+- `M7` 的 `verify-gerber` 坚持零第三方依赖纯标准库实现，完整覆盖图层齐全性、Excellon (`LZ`/`TZ`/`G85` 槽孔全几何) 子集去重、Ucamco §6.5 板框公称尺寸、双向 1-to-1 孔位/孔径/槽型对齐（默认位置容差 `0.15 mm`、孔径容差下限 `0.05 mm`）以及免费打样红线（`jlc_rules`，快照 `JLC-CN-2026-12`，标为 `ESTIMATE`），未支持的 Gerber/Excellon 指令（如 `G91`/`G74`/`ICI,ON`/`%LPC`/`%SR`/未定义刀具/极小异常孔径/去重合并后仍存在未声明 `;TYPE=` 的钻孔）直接按 `INCOMPLETE`（退出码 `2`；若同时存在 `BLOCK` 项则总判 `1 BLOCK`）阻断；由于未执行全像素光栅化，%LPC 负片挖空几何与亚像素铜皮净距仍列入 `blind_spots` 供人工复核，且工具**严禁自动下单、自动批复弹窗或提交付款**。
+- `case03_s31_voice_carrier_4layer` 为仓内随附的教学演示工程（目录名沿用 `_4layer`，当前工程内电层 `use=false`、实测活跃铜层为 Top/Bottom 2 层）；另外支持通过环境变量 `LCEDA_TEST_REAL_ZC_DIR` 对 2 层独立参考板（`Muse S31 Asuka ZeroCarrier`）进行只读验证，默认公开 `pytest` 测试套不依赖任何本机私有路径（其中真实工程原生格式校验用例需本机已安装 `lceda-pro` CLI）。
 
 `#嘉立创EDA AI生态热身赛`

@@ -1,0 +1,182 @@
+{
+  "project_name": "Case01_LDO_Power_Clean",
+  "project_tree_sha256": "604e01c7df60847b57ec8fbc12fdb041f0e1b1c0d6957d5ab97d7e9a77ac7db5",
+  "assertions_path": "cases/case01_typec_ldo_power/netlist_assertions.json",
+  "verdict": "PASS",
+  "total_assertions": 15,
+  "passed_assertions": 15,
+  "failed_assertions": 0,
+  "negative_assertions": 4,
+  "unresolved_references": 0,
+  "conflicting_pads": [],
+  "warnings": [],
+  "results": [
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "J_BAT.1 <-> Q1.2 <-> R1.2",
+      "message": "同属网络 ['VBAT']",
+      "details": {
+        "nets": [
+          "VBAT"
+        ]
+      }
+    },
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "SW1.2 <-> Q1.1 <-> R1.1",
+      "message": "同属网络 ['PWR_GATE']",
+      "details": {
+        "nets": [
+          "PWR_GATE"
+        ]
+      }
+    },
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "Q1.3 <-> D1.2 <-> R2.1",
+      "message": "同属网络 ['VBAT_SW']",
+      "details": {
+        "nets": [
+          "VBAT_SW"
+        ]
+      }
+    },
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "D1.1 <-> U2.1 <-> R3.1 <-> C1.1",
+      "message": "同属网络 ['VSYS']",
+      "details": {
+        "nets": [
+          "VSYS"
+        ]
+      }
+    },
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "R3.2 <-> R4.1 <-> U2.3",
+      "message": "同属网络 ['LDO_EN']",
+      "details": {
+        "nets": [
+          "LDO_EN"
+        ]
+      }
+    },
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "U2.5 <-> C4.1",
+      "message": "同属网络 ['V_PERIPH']",
+      "details": {
+        "nets": [
+          "V_PERIPH"
+        ]
+      }
+    },
+    {
+      "kind": "must_not_connect",
+      "status": "PASS",
+      "target": "U2.1 != U2.2",
+      "message": "PAD_NET 逻辑网表隔离（未检测到同名网络短接）",
+      "details": {
+        "left_nets": [
+          "VSYS"
+        ],
+        "right_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "kind": "must_not_connect",
+      "status": "PASS",
+      "target": "J_BAT.1 != J_BAT.2",
+      "message": "PAD_NET 逻辑网表隔离（未检测到同名网络短接）",
+      "details": {
+        "left_nets": [
+          "VBAT"
+        ],
+        "right_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "kind": "must_not_connect",
+      "status": "PASS",
+      "target": "U2.5 != U2.2",
+      "message": "PAD_NET 逻辑网表隔离（未检测到同名网络短接）",
+      "details": {
+        "left_nets": [
+          "V_PERIPH"
+        ],
+        "right_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "kind": "must_not_connect",
+      "status": "PASS",
+      "target": "U2.1 != J_BAT.1",
+      "message": "PAD_NET 逻辑网表隔离（未检测到同名网络短接）",
+      "details": {
+        "left_nets": [
+          "VSYS"
+        ],
+        "right_nets": [
+          "VBAT"
+        ]
+      }
+    },
+    {
+      "kind": "must_be_open",
+      "status": "PASS",
+      "target": "SW1.3",
+      "message": "确认悬空 (NC)",
+      "details": {}
+    },
+    {
+      "kind": "must_be_open",
+      "status": "PASS",
+      "target": "U2.4",
+      "message": "确认悬空 (NC)",
+      "details": {}
+    },
+    {
+      "kind": "pad_net_equals",
+      "status": "PASS",
+      "target": "R3.1",
+      "message": "全部物理焊盘严格匹配 VSYS",
+      "details": {}
+    },
+    {
+      "kind": "pad_net_equals",
+      "status": "PASS",
+      "target": "U2.5",
+      "message": "全部物理焊盘严格匹配 V_PERIPH",
+      "details": {}
+    },
+    {
+      "kind": "pad_net_equals",
+      "status": "PASS",
+      "target": "J_BAT.1",
+      "message": "全部物理焊盘严格匹配 VBAT",
+      "details": {}
+    }
+  ],
+  "sch_pcb_reconcile": {
+    "pcb_component_count": 13,
+    "sch_component_count": 13,
+    "matched_count": 13,
+    "only_in_pcb": [],
+    "only_in_sch": [],
+    "duplicate_pcb_designators": [],
+    "attribute_mismatches": [],
+    "scope_note": "本对账覆盖器件位号集合及 supplier_part/manufacturer_part/value/dnp 属性，不等价于原理图引脚级网表全匹配。"
+  }
+}

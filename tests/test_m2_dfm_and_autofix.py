@@ -14,7 +14,7 @@ from lceda_gatepilot.eda_bridge import EdaBridge
 from lceda_gatepilot.eprj3_parser import parse_eprj3_project, parse_v3_file
 
 
-REAL_ZC_DIR = Path(r"C:\Users\hb951\Documents\LCEDA-Pro\projects\Muse S31 Asuka ZeroCarrier")
+REAL_ZC_DIR = Path(__file__).resolve().parent.parent / "cases" / "case03_s31_voice_carrier_4layer"
 
 
 def _build_synthetic_project(root: Path, with_plane: bool = False, stale_poured: bool = False) -> Path:

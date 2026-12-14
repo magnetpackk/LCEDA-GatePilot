@@ -1,0 +1,248 @@
+{
+  "source_path": "tests/fixtures/m7/clean_2l_case01.zip",
+  "gerber_sha256": "06c62e70ac92651439dbfe3913cbd73a29597ff16fcb3aee0ee854012bdadcc6",
+  "verdict": "PASS",
+  "copper_layers": 2,
+  "file_roles": {
+    "TOP_COPPER": [
+      "Gerber_TopLayer.GTL"
+    ],
+    "BOTTOM_COPPER": [
+      "Gerber_BottomLayer.GBL"
+    ],
+    "TOP_MASK": [
+      "Gerber_TopSolderMaskLayer.GTS"
+    ],
+    "BOTTOM_MASK": [
+      "Gerber_BottomSolderMaskLayer.GBS"
+    ],
+    "OUTLINE": [
+      "Gerber_BoardOutlineLayer.GKO"
+    ],
+    "DRILL": [
+      "Drill_PTH_Through.DRL",
+      "Drill_PTH_Through_Subset.DRL"
+    ]
+  },
+  "files": [
+    {
+      "filename": "Gerber_TopLayer.GTL",
+      "role": "TOP_COPPER",
+      "size_bytes": 93,
+      "format_spec": "FSLAX45Y45",
+      "unit": "MM",
+      "flash_count": 2,
+      "draw_count": 0,
+      "move_count": 0,
+      "region_count": 0,
+      "aperture_count": 1,
+      "has_eof_m02": true,
+      "warnings": []
+    },
+    {
+      "filename": "Gerber_BottomLayer.GBL",
+      "role": "BOTTOM_COPPER",
+      "size_bytes": 72,
+      "format_spec": "FSLAX45Y45",
+      "unit": "MM",
+      "flash_count": 1,
+      "draw_count": 0,
+      "move_count": 0,
+      "region_count": 0,
+      "aperture_count": 1,
+      "has_eof_m02": true,
+      "warnings": []
+    },
+    {
+      "filename": "Gerber_TopSolderMaskLayer.GTS",
+      "role": "TOP_MASK",
+      "size_bytes": 72,
+      "format_spec": "FSLAX45Y45",
+      "unit": "MM",
+      "flash_count": 1,
+      "draw_count": 0,
+      "move_count": 0,
+      "region_count": 0,
+      "aperture_count": 1,
+      "has_eof_m02": true,
+      "warnings": []
+    },
+    {
+      "filename": "Gerber_BottomSolderMaskLayer.GBS",
+      "role": "BOTTOM_MASK",
+      "size_bytes": 72,
+      "format_spec": "FSLAX45Y45",
+      "unit": "MM",
+      "flash_count": 1,
+      "draw_count": 0,
+      "move_count": 0,
+      "region_count": 0,
+      "aperture_count": 1,
+      "has_eof_m02": true,
+      "warnings": []
+    },
+    {
+      "filename": "Gerber_BoardOutlineLayer.GKO",
+      "role": "OUTLINE",
+      "size_bytes": 121,
+      "format_spec": "FSLAX45Y45",
+      "unit": "MM",
+      "flash_count": 0,
+      "draw_count": 4,
+      "move_count": 1,
+      "region_count": 0,
+      "aperture_count": 1,
+      "has_eof_m02": true,
+      "warnings": []
+    }
+  ],
+  "outline": {
+    "filename": "Gerber_BoardOutlineLayer.GKO",
+    "unit": "MM",
+    "pen_width_mm": 0.2,
+    "min_x_mm": 0.0,
+    "max_x_mm": 48.0,
+    "min_y_mm": 0.0,
+    "max_y_mm": 75.0,
+    "centerline_width_mm": 48.0,
+    "centerline_height_mm": 75.0,
+    "nominal_width_mm": 48.0,
+    "nominal_height_mm": 75.0,
+    "ink_outer_width_mm": 48.2,
+    "ink_outer_height_mm": 75.2,
+    "stroke_count": 4,
+    "subpath_count": 1,
+    "closed_loop": true,
+    "warnings": []
+  },
+  "drill_census": {
+    "files": [
+      {
+        "filename": "Drill_PTH_Through.DRL",
+        "unit": "METRIC",
+        "zero_mode": "LZ",
+        "plating_declared": "PLATED",
+        "tools": {
+          "T01": 1.1,
+          "T02": 0.9144
+        },
+        "raw_hit_count": 5,
+        "slot_count": 0,
+        "min_diameter_mm": 0.9144,
+        "max_diameter_mm": 1.1,
+        "unsupported_constructs": [],
+        "warnings": []
+      },
+      {
+        "filename": "Drill_PTH_Through_Subset.DRL",
+        "unit": "METRIC",
+        "zero_mode": "LZ",
+        "plating_declared": "PLATED",
+        "tools": {
+          "T01": 0.9144
+        },
+        "raw_hit_count": 3,
+        "slot_count": 0,
+        "min_diameter_mm": 0.9144,
+        "max_diameter_mm": 0.9144,
+        "unsupported_constructs": [],
+        "warnings": []
+      }
+    ],
+    "subset_proofs": [
+      {
+        "subset_file": "Drill_PTH_Through_Subset.DRL",
+        "superset_file": "Drill_PTH_Through.DRL",
+        "subset_hits": 3,
+        "superset_hits": 5,
+        "tolerance_mm": 0.02
+      }
+    ],
+    "equal_file_pairs": [],
+    "raw_sum_hits": 8,
+    "unique_total_hits": 5,
+    "unique_plated_hits": 5,
+    "unique_non_plated_hits": 0,
+    "unique_unknown_plating_hits": 0,
+    "unique_slot_count": 0,
+    "min_diameter_mm": 0.9144,
+    "conflicts": [],
+    "warnings": []
+  },
+  "jlc_free_envelope": {
+    "policy_snapshot": "JLC-CN-2026-12",
+    "policy_sources": [
+      "https://www.jlc.com/coupons",
+      "https://www.jlc.com/portal/server_guide_37595.html",
+      "https://www.jlc.com/portal/server_guide_37576.html"
+    ],
+    "fact_grade": "ESTIMATE",
+    "eligible_geometry": true,
+    "manual_review_required": false,
+    "width_mm": 48.0,
+    "height_mm": 75.0,
+    "copper_layers": 2,
+    "within_100x100_and_ge_10mm": true,
+    "within_1_to_4_layers": true,
+    "disqualifiers": [],
+    "process_checklist": [
+      "单片矩形出货（严禁拼板、工艺边或 V 割）",
+      "1/4 层常规免费券通常仅限绿油白字、1.6 mm 板厚、不支持阻抗控制（2 层通用券部分活动支持杂油；6 层需以当期领券页面为准）",
+      "打样前严禁公开发布至开源平台（开源/返单/拆单通常不支持免费券）",
+      "EDA 专用券要求 100% 嘉立创 EDA 绘制；通用券通常需上月实付门槛并走嘉立创下单助手/移动端",
+      "上述政策口径快照日期 JLC-CN-2026-12，属 ESTIMATE 参考，实际资格以当前下单页为准，严禁自动下单付款"
+    ]
+  },
+  "project_reconciliation": {
+    "project_name": "Case01_LDO_Power_Clean",
+    "project_tree_sha256": "604e01c7df60847b57ec8fbc12fdb041f0e1b1c0d6957d5ab97d7e9a77ac7db5",
+    "gerber_sha256": "06c62e70ac92651439dbfe3913cbd73a29597ff16fcb3aee0ee854012bdadcc6",
+    "project_copper_layers": 2,
+    "gerber_copper_layers": 2,
+    "project_size_mm": [
+      48.0,
+      75.0
+    ],
+    "gerber_nominal_size_mm": [
+      48.0,
+      75.0
+    ],
+    "project_expected_pth": 5,
+    "gerber_unique_plated_drills": 5,
+    "matched_pth_coordinates": 5,
+    "unmatched_gerber_pth": 0,
+    "project_expected_npth": 0,
+    "gerber_unique_non_plated_drills": 0,
+    "matched_npth_coordinates": 0,
+    "unmatched_gerber_npth": 0
+  },
+  "bom_reconcile": {
+    "kind": "BOM",
+    "file_path": "tests/fixtures/m7/clean_2l_case01_bom.csv",
+    "encoding": "utf-16",
+    "delimiter": "TAB",
+    "row_count": 7,
+    "designator_count": 13,
+    "duplicate_designators": [],
+    "missing_from_file": [],
+    "extra_in_file": [],
+    "extra_dnp_in_file": [],
+    "warnings": []
+  },
+  "cpl_reconcile": null,
+  "unsupported_constructs": [],
+  "fact_grades": {
+    "layer_and_drill_census": "VERIFIED",
+    "outline_dimensions": "COMPUTED",
+    "project_reconciliation": "VERIFIED",
+    "jlc_free_envelope": "ESTIMATE",
+    "copper_connectivity_and_raster": "UNVERIFIED"
+  },
+  "findings": [],
+  "blind_spots": [
+    "未对 RS-274X 执行全像素光栅化与亚像素铜皮净距扫描（%LPC/%SR 已在解析阶段触发 INCOMPLETE 阻断，其余图形仅做结构与命令级计数校验）。",
+    "未对内层电源/地平面进行热焊盘花焊盘宽度与回流散热评估。",
+    "未做三维结构干涉与高速差分阻抗仿真（90Ω USB / 天线净空近场仅以设计规则为准）。",
+    "BOM/CPL 仅核对位号覆盖与编码完整性，不代表立创商城实时库存与最新报价（实时价格请标为 ESTIMATE 或网页实测）。"
+  ]
+}

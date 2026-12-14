@@ -7,9 +7,9 @@
   "matched_profile_id": "ESP32-S31-Zero",
   "template": "esp-idf",
   "macro_prefix": "ZC",
-  "header_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_handoff/board_pins.h",
-  "checklist_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_handoff/soldering_checklist.md",
-  "manifest_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_handoff/handoff_manifest.json",
+  "header_path": "examples/case03_handoff/board_pins.h",
+  "checklist_path": "examples/case03_handoff/soldering_checklist.md",
+  "manifest_path": "examples/case03_handoff/handoff_manifest.json",
   "total_pcb_components": 46,
   "dnp_components": [],
   "checklist_covered_components": 46,
@@ -395,6 +395,6 @@
       ]
     }
   ],
-  "selftest_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_handoff/bringup_selftest.c",
-  "troubleshooting_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/case03_handoff/troubleshooting_guide.md"
+  "selftest_path": "examples/case03_handoff/bringup_selftest.c",
+  "troubleshooting_path": "examples/case03_handoff/troubleshooting_guide.md"
 }

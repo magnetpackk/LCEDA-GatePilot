@@ -23,7 +23,7 @@ from lceda_gatepilot.reviewer import (
 )
 
 
-ZEROCARRIER_DIR = Path(r"C:\Users\hb951\Documents\LCEDA-Pro\projects\Muse S31 Asuka ZeroCarrier")
+ZEROCARRIER_DIR = Path(__file__).resolve().parent.parent / "cases" / "case03_s31_voice_carrier_4layer"
 
 
 def test_vendor_presets_include_domestic_and_local_models() -> None:

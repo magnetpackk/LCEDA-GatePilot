@@ -9,7 +9,7 @@ from lceda_gatepilot.eprj3_parser import parse_eprj3_project
 from lceda_gatepilot.handoff import generate_handoff
 
 
-ZEROCARRIER_DIR = Path(r"C:\Users\hb951\Documents\LCEDA-Pro\projects\Muse S31 Asuka ZeroCarrier")
+ZEROCARRIER_DIR = Path(__file__).resolve().parent.parent / "cases" / "case03_s31_voice_carrier_4layer"
 
 
 def test_real_zerocarrier_handoff_matches_hardware_and_100pct_bom(tmp_path: Path) -> None:

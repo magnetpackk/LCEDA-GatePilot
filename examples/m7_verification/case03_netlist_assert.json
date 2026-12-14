@@ -1,0 +1,308 @@
+{
+  "project_name": "Muse S31 Asuka ZeroCarrier",
+  "project_tree_sha256": "2965ec6a1240a9194f4016d820ae4f70820d4e420fbccebf747976d6b78de325",
+  "assertions_path": "cases/case03_s31_voice_carrier_4layer/netlist_assertions.json",
+  "verdict": "PASS",
+  "total_assertions": 27,
+  "passed_assertions": 27,
+  "failed_assertions": 0,
+  "negative_assertions": 6,
+  "unresolved_references": 0,
+  "conflicting_pads": [],
+  "warnings": [],
+  "results": [
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "U1.1 <-> U_AMP.3 <-> R21.1",
+      "message": "同属网络 ['I2S_DOUT']",
+      "details": {
+        "nets": [
+          "I2S_DOUT"
+        ]
+      }
+    },
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "U1.15 <-> U_AMP.5 <-> R17.1",
+      "message": "同属网络 ['PA_SD']",
+      "details": {
+        "nets": [
+          "PA_SD"
+        ]
+      }
+    },
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "U1.14 <-> U_AMP.2 <-> U3.7 <-> R18.1",
+      "message": "同属网络 ['I2S_BCLK']",
+      "details": {
+        "nets": [
+          "I2S_BCLK"
+        ]
+      }
+    },
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "U1.10 <-> U_AMP.1 <-> U3.8 <-> R19.1",
+      "message": "同属网络 ['I2S_WS']",
+      "details": {
+        "nets": [
+          "I2S_WS"
+        ]
+      }
+    },
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "U1.9 <-> U_MIC.1 <-> R20.1",
+      "message": "同属网络 ['I2S_DIN']",
+      "details": {
+        "nets": [
+          "I2S_DIN"
+        ]
+      }
+    },
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "U1.5 <-> R5.2 <-> R6.1 <-> C5.1",
+      "message": "同属网络 ['VBAT_ADC']",
+      "details": {
+        "nets": [
+          "VBAT_ADC"
+        ]
+      }
+    },
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "U1.4 <-> U3.4 <-> R12.1",
+      "message": "同属网络 ['LCD_CS']",
+      "details": {
+        "nets": [
+          "LCD_CS"
+        ]
+      }
+    },
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "U1.6 <-> U3.3 <-> R15.1",
+      "message": "同属网络 ['LCD_MOSI']",
+      "details": {
+        "nets": [
+          "LCD_MOSI"
+        ]
+      }
+    },
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "U1.7 <-> U3.2 <-> R14.1",
+      "message": "同属网络 ['LCD_SCLK']",
+      "details": {
+        "nets": [
+          "LCD_SCLK"
+        ]
+      }
+    },
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "U1.8 <-> U3.5 <-> R16.1",
+      "message": "同属网络 ['LCD_DC']",
+      "details": {
+        "nets": [
+          "LCD_DC"
+        ]
+      }
+    },
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "U1.2 <-> U3.6 <-> R13.1",
+      "message": "同属网络 ['LCD_RST']",
+      "details": {
+        "nets": [
+          "LCD_RST"
+        ]
+      }
+    },
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "U1.18 <-> U_AMP.4 <-> U2.1 <-> R7.1",
+      "message": "同属网络 ['VSYS']",
+      "details": {
+        "nets": [
+          "VSYS"
+        ]
+      }
+    },
+    {
+      "kind": "must_connect",
+      "status": "PASS",
+      "target": "U1.16 <-> R3.1 <-> R9.2",
+      "message": "同属网络 ['ESP_3V3']",
+      "details": {
+        "nets": [
+          "ESP_3V3"
+        ]
+      }
+    },
+    {
+      "kind": "must_not_connect",
+      "status": "PASS",
+      "target": "U1.18 != U1.17",
+      "message": "PAD_NET 逻辑网表隔离（未检测到同名网络短接）",
+      "details": {
+        "left_nets": [
+          "VSYS"
+        ],
+        "right_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "kind": "must_not_connect",
+      "status": "PASS",
+      "target": "U1.16 != U1.17",
+      "message": "PAD_NET 逻辑网表隔离（未检测到同名网络短接）",
+      "details": {
+        "left_nets": [
+          "ESP_3V3"
+        ],
+        "right_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "kind": "must_not_connect",
+      "status": "PASS",
+      "target": "U2.5 != U2.2",
+      "message": "PAD_NET 逻辑网表隔离（未检测到同名网络短接）",
+      "details": {
+        "left_nets": [
+          "V_PERIPH"
+        ],
+        "right_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "kind": "must_not_connect",
+      "status": "PASS",
+      "target": "J_BAT.1 != J_BAT.2",
+      "message": "PAD_NET 逻辑网表隔离（未检测到同名网络短接）",
+      "details": {
+        "left_nets": [
+          "VBAT"
+        ],
+        "right_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "kind": "must_not_connect",
+      "status": "PASS",
+      "target": "U1.18 != U1.16",
+      "message": "PAD_NET 逻辑网表隔离（未检测到同名网络短接）",
+      "details": {
+        "left_nets": [
+          "VSYS"
+        ],
+        "right_nets": [
+          "ESP_3V3"
+        ]
+      }
+    },
+    {
+      "kind": "must_not_connect",
+      "status": "PASS",
+      "target": "U_AMP.4 != U_AMP.6",
+      "message": "PAD_NET 逻辑网表隔离（未检测到同名网络短接）",
+      "details": {
+        "left_nets": [
+          "VSYS"
+        ],
+        "right_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "kind": "must_be_open",
+      "status": "PASS",
+      "target": "SW1.3",
+      "message": "确认悬空 (NC)",
+      "details": {}
+    },
+    {
+      "kind": "must_be_open",
+      "status": "PASS",
+      "target": "U2.4",
+      "message": "确认悬空 (NC)",
+      "details": {}
+    },
+    {
+      "kind": "must_be_open",
+      "status": "PASS",
+      "target": "U3.11",
+      "message": "确认悬空 (NC)",
+      "details": {}
+    },
+    {
+      "kind": "pad_net_equals",
+      "status": "PASS",
+      "target": "U1.1",
+      "message": "全部物理焊盘严格匹配 I2S_DOUT",
+      "details": {}
+    },
+    {
+      "kind": "pad_net_equals",
+      "status": "PASS",
+      "target": "U1.5",
+      "message": "全部物理焊盘严格匹配 VBAT_ADC",
+      "details": {}
+    },
+    {
+      "kind": "pad_net_equals",
+      "status": "PASS",
+      "target": "U1.15",
+      "message": "全部物理焊盘严格匹配 PA_SD",
+      "details": {}
+    },
+    {
+      "kind": "pad_net_equals",
+      "status": "PASS",
+      "target": "U1.16",
+      "message": "全部物理焊盘严格匹配 ESP_3V3",
+      "details": {}
+    },
+    {
+      "kind": "pad_net_equals",
+      "status": "PASS",
+      "target": "U1.18",
+      "message": "全部物理焊盘严格匹配 VSYS",
+      "details": {}
+    }
+  ],
+  "sch_pcb_reconcile": {
+    "pcb_component_count": 46,
+    "sch_component_count": 46,
+    "matched_count": 46,
+    "only_in_pcb": [],
+    "only_in_sch": [],
+    "duplicate_pcb_designators": [],
+    "attribute_mismatches": [],
+    "scope_note": "本对账覆盖器件位号集合及 supplier_part/manufacturer_part/value/dnp 属性，不等价于原理图引脚级网表全匹配。"
+  }
+}

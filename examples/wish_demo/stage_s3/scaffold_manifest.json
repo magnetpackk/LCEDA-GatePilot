@@ -1,11 +1,11 @@
 {
   "project_name": "WishVoiceDemo",
   "template_id": "usb_ldo",
-  "out_dir": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3",
-  "project_dir": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3/project",
-  "blueprint_md_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3/blueprint/schematic_blueprint.md",
-  "pin_plan_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3/blueprint/pin_plan.json",
-  "manifest_path": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3/scaffold_manifest.json",
+  "out_dir": "examples/wish_demo/stage_s3",
+  "project_dir": "examples/wish_demo/stage_s3/project",
+  "blueprint_md_path": "examples/wish_demo/stage_s3/blueprint/schematic_blueprint.md",
+  "pin_plan_path": "examples/wish_demo/stage_s3/blueprint/pin_plan.json",
+  "manifest_path": "examples/wish_demo/stage_s3/scaffold_manifest.json",
   "requested_size_mm": [
     54.0,
     82.0

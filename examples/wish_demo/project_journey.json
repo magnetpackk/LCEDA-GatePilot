@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "project_name": "WishVoiceDemo",
-  "workspace_dir": "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo",
+  "workspace_dir": "examples/wish_demo",
   "created_at": "2026-12-09T09:37:15+08:00",
   "updated_at": "2026-12-09T09:37:26+08:00",
   "stages": [
@@ -12,7 +12,7 @@
       "status": "completed",
       "updated_at": "2026-12-09T09:37:15+08:00",
       "artifacts": [
-        "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/design_spec.json"
+        "examples/wish_demo/design_spec.json"
       ],
       "summary": "已完成需求规格与方案对比输出"
     },
@@ -23,7 +23,7 @@
       "status": "completed",
       "updated_at": "2026-12-09T09:37:15+08:00",
       "artifacts": [
-        "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/architecture_options.md"
+        "examples/wish_demo/architecture_options.md"
       ],
       "summary": "已完成需求规格与方案对比输出"
     },
@@ -34,7 +34,7 @@
       "status": "completed",
       "updated_at": "2026-12-09T09:37:15+08:00",
       "artifacts": [
-        "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/selected_parts.json"
+        "examples/wish_demo/selected_parts.json"
       ],
       "summary": "已生成（选定方案 `economy`，预估核心器件参考费用 ¥31.9）"
     },
@@ -45,8 +45,8 @@
       "status": "completed",
       "updated_at": "2026-12-09T09:37:26+08:00",
       "artifacts": [
-        "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3/project",
-        "C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3/blueprint/schematic_blueprint.md"
+        "examples/wish_demo/stage_s3/project",
+        "examples/wish_demo/stage_s3/blueprint/schematic_blueprint.md"
       ],
       "summary": "已生成 usb_ldo 起步工程 (54.0x82.0mm)，format validate=True"
     },

@@ -1,6 +1,6 @@
 # WishVoiceDemo — 原理图蓝图与起步工程交接说明（S3）
 
-- **起步工程目录**：`C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3/project`
+- **起步工程目录**：`examples/wish_demo/stage_s3/project`
 - **选用模板**：`usb_ldo`
 - **目标尺寸**：`54.0 x 82.0 mm` → **实测板框**：`54.00 x 82.00 mm`
 - **安装孔模式**：`m2`
@@ -31,6 +31,6 @@
 
 ## 五、在嘉立创 EDA 中打开与进入 S4 投板门禁
 
-1. 使用嘉立创 EDA 专业版打开工程：`C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3/project`，按需微调原理图与局部走线、重铺铜皮并保存；
-2. 进入 S4 质检门禁：`gatepilot check C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3/project`；
-3. 投板前生成采购与 3D 外壳：`gatepilot bom-pack C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3/project --out-dir ...` 与 `gatepilot enclosure C:/Users/hb951/.gemini/antigravity/scratch/LCEDA-GatePilot/examples/wish_demo/stage_s3/project --out-dir ...`。
+1. 使用嘉立创 EDA 专业版打开工程：`examples/wish_demo/stage_s3/project`，按需微调原理图与局部走线、重铺铜皮并保存；
+2. 进入 S4 质检门禁：`gatepilot check examples/wish_demo/stage_s3/project`；
+3. 投板前生成采购与 3D 外壳：`gatepilot bom-pack examples/wish_demo/stage_s3/project --out-dir ...` 与 `gatepilot enclosure examples/wish_demo/stage_s3/project --out-dir ...`。
