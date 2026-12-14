@@ -5,6 +5,8 @@
 **LCEDA-GatePilot** 是一款直接面向**嘉立创 EDA 专业版 CLI（`lceda-pro`，已实测 `JLCEDA Pro 4.1.126.e878aa07`，最低兼容 `>= v4.1.70`）**与 **`.eprj3` 文件夹化 V3 工程**的硬件开发闭环 Agent 工具链。它聚焦打样前后的“最后一公里”，将确定性几何质检、隔离副本闭环改版、多厂商大模型交叉审图与零漂移软硬协同交付串联成一条可复现、可审计、跨 AI 宿主的自动化工作流。
 
 > **双模式 + 全流程独立校验**：工具现已同时支持 **「已有工程一键投板质检与独立制造包核验」**（`M1–M5 + M7`：`validate → check → fix → assert-netlist → review → verify-gerber → handoff`）与 **「小白一句话许愿，从零做到成品外壳交付」**（`M6 + M7`：`wish → scaffold → … → verify-gerber → bom-pack → enclosure → handoff`，覆盖 S0–S8 九阶段并在关键节点设置人机确认闸门）。
+>
+> **演示视频（v3 八幕版 · 1080p / 4m18s）**：前往 [GitHub Release (`v0.1.0-competition`)](https://github.com/magnetpackk/LCEDA-GatePilot/releases/tag/v0.1.0-competition) 或直接下载 [`LCEDA-GatePilot_Demo_v3_1080p.mp4`](https://github.com/magnetpackk/LCEDA-GatePilot/releases/download/v0.1.0-competition/LCEDA-GatePilot_Demo_v3_1080p.mp4)（`61.36 MB`，SHA-256 `c1853548507aac7bd5d63c8dbd02bc8e2788220080d8d1f147617b9f951511da`）。
 
 ---
 
