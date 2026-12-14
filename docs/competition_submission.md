@@ -63,7 +63,8 @@ https://github.com/magnetpackk/LCEDA-GatePilot
 
 ## 三、演示视频对齐说明
 
-- 已完成的 **v2 成品演示视频**：`D:\LCEDA-GatePilot_Demo_v2_1080p.mp4`（`1920x1080` / `30fps` / `197.08 秒` / `46.40 MB` / `#嘉立创EDA AI生态热身赛`），完整展示了 **M1–M6** 全链路及 **异常/BLOCK 处理演示**（`case02` `WARN: 19 -> 14`、`BLOCK: 3 (G2/G3/G4 交人工)`、盲评抓出 `J_LCD` 语义冲突等）。
-- 若后续计划补录 **v3 增量片段** 以展示 **M7** 新亮点，建议补充 1 幕（约 25–30 秒）：
-  1. 展示 `gatepilot verify-gerber` 对独立导出 Gerber ZIP 的 `Via ⊂ PTH` 钻孔子集去重与 `225/225 PTH + 7/7 NPTH` 双向对齐结果，以及 `%LPC`/空断言集的 `INCOMPLETE` 阻断；
-  2. 展示 `gatepilot assert-netlist` 正反断言（含短路反例拦截）及 `skills/README.md` 双入口安全覆写（禁止自动下单支付）。
+- **推荐提交 v3 八幕成品演示视频**：`LCEDA-GatePilot_Demo_v3_1080p.mp4`（`1920x1080` / `30fps` / `7748 帧` / `258.28 秒`（4 分 18 秒）/ `61,362,592 字节`（约 `58.52 MiB`），H.264 + AAC 48kHz 立体声 / `#嘉立创EDA AI生态热身赛`，Fish Audio 音色 ID `fbe02f8306fc4d3d915e9871722a39d5`）。
+- **v3 完整 8 幕内容覆盖**：
+  1. **第 1–4 幕（M1–M6 开场、许愿造物、DRC 四层补强与 9 模型盲评）**：动态对齐新版配音时间轴，包含异常/条件变化处理演示（`POURED`/`PLANE` 返回 `2 INCOMPLETE`、`case02` `WARN: 19 -> 14`、`BLOCK: 3 (G2/G3/G4 交人工)`、盲评独立捕获 `J_LCD` 封装冲突）；
+  2. **新增第 5 幕（M7 独立核验与正反网表断言）**：展示 `assert-netlist`（`case01 15/15`、`case03 27/27`、空断言集 `2 INCOMPLETE`）与 `verify-gerber`（`Via 173 ⊂ PTH 225` Kuhn 二分图去重 232 孔、`PTH 225/225 + NPTH 7/7`、`extra=0`、`Ucamco §6.5`、`JLC-CN-2026-12 ESTIMATE` 与 `%LPC/%SR` 阻断 / 严禁自动下单支付）；
+  3. **第 6–8 幕（S5–S8 采购外壳与终章验证收官）**：46 器件 25 行 BOM + 36 点圆角 OpenSCAD 外壳、ESP32-S31 `15/15` GPIO + `3.0000x` 分压宏、以及 **`72+1 / 73` pytest、`0 errors` format validate、`8 轮 · 0 P0/P1` 三模型代码审查、`dependencies = []`、双入口自包含 Skills 与 GitHub 开源地址**。
